@@ -1,0 +1,23 @@
+[project]
+name = "kadr-intake"
+version = "0.1.0"
+description = "kadr-intake worker."
+requires-python = ">=3.14"
+dependencies = [
+  "kadr-common",
+  "httpx>=0.28",
+  "aiokafka>=0.14",
+  "structlog>=26.1",
+  "sqlalchemy[asyncio]>=2.1",
+  "asyncpg>=0.31",
+  "pydantic-settings>=2.15",
+  "prometheus-client>=0.26",
+  "pillow>=13",
+]
+
+[tool.uv.sources]
+kadr-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
