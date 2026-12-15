@@ -1,0 +1,24 @@
+{
+  "name": "@resana/overlay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Resana browser companion: posts jobs, imports applicants and captures profiles on sites that have no API",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node build.mjs && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.0",
+    "@types/chrome": "0.3.7",
+    "@types/node": "24.19.1",
+    "esbuild": "0.28.2",
+    "jsdom": "30.1.2",
+    "typescript": "7.0.2",
+    "vitest": "5.0.3",
+    "@kadr/ts-config": "workspace:*"
+  }
+}
