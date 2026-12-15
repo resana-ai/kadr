@@ -1,0 +1,55 @@
+[project]
+name = "kadr-platform"
+version = "0.1.0"
+description = "kadr-platform — identity, organizations, billing, consent, comms, files, documents, AI gateway, integrations and marketplace that implement the Resana Core platform contract for standalone Kadr deployments."
+requires-python = ">=3.14"
+dependencies = [
+  "fastapi>=0.142",
+  "uvicorn[standard]>=0.54",
+  "python-multipart>=0.0.20",
+  "pydantic>=2.13",
+  "pydantic-settings>=2.15",
+  "sqlalchemy[asyncio]>=2.1",
+  "asyncpg>=0.31",
+  "alembic>=1.20",
+  "httpx>=0.28",
+  "pyjwt[crypto]>=2.15",
+  "cryptography>=45",
+  "argon2-cffi>=25.1",
+  "jinja2>=3.1",
+  "aiosmtplib>=4",
+  "aiosmtpd>=1.4",
+  "aiokafka>=0.14",
+  "structlog>=26.1",
+  "pypdf>=7.2.0",
+  "python-docx>=1.2",
+  "pypdfium2>=4.30",
+  "weasyprint>=66",
+  "jsonschema>=4.25",
+  "pyyaml>=6",
+  "hijridate>=2.5",
+  "boto3>=1.40",
+  "redis>=8.1",
+  "prometheus-client>=0.26",
+  "opentelemetry-instrumentation-fastapi>=0.67b2",
+  "opentelemetry-instrumentation-httpx>=0.67b2",
+  "kadr-common",
+  "langchain-core>=1.8.0",
+  "langchain>=1.5.0",
+  "langgraph>=1.2.21",
+  "langgraph-checkpoint-postgres>=3.2.0",
+  "langchain-openai>=1.7.4",
+  "openai>=3.50.0",
+  "deepagents>=0.7.37",
+  "psycopg[binary,pool]>=3.3.9",
+]
+
+[project.scripts]
+kadr-platform = "kadr_platform.cli:main"
+
+[tool.uv.sources]
+kadr-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
