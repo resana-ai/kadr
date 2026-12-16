@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kadr.resana.ai/contracts/events/kadr.candidate.deleted.json",
+  "title": "CandidateDeleted",
+  "description": "The data field of the CloudEvent kadr.candidate.deleted.",
+  "additionalProperties": false,
+  "properties": {
+    "candidate_id": {
+      "title": "Candidate Id",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "deleted_at": {
+      "format": "date-time",
+      "title": "Deleted At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "candidate_id",
+    "reason",
+    "deleted_at"
+  ],
+  "type": "object"
+}

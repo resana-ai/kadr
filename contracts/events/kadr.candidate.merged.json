@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kadr.resana.ai/contracts/events/kadr.candidate.merged.json",
+  "title": "CandidateMerged",
+  "description": "The data field of the CloudEvent kadr.candidate.merged.",
+  "additionalProperties": false,
+  "properties": {
+    "candidate_id": {
+      "title": "Candidate Id",
+      "type": "string"
+    },
+    "merged_candidate_id": {
+      "title": "Merged Candidate Id",
+      "type": "string"
+    },
+    "merged_at": {
+      "format": "date-time",
+      "title": "Merged At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "candidate_id",
+    "merged_candidate_id",
+    "merged_at"
+  ],
+  "type": "object"
+}
