@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kadr.resana.ai/contracts/events/kadr.interview.scheduled.json",
+  "title": "InterviewScheduled",
+  "description": "The data field of the CloudEvent kadr.interview.scheduled.",
+  "additionalProperties": false,
+  "properties": {
+    "interview_id": {
+      "title": "Interview Id",
+      "type": "string"
+    },
+    "application_id": {
+      "title": "Application Id",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "resana_application_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Resana Application Id"
+    },
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "starts_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Starts At"
+    },
+    "status": {
+      "enum": [
+        "scheduled",
+        "rescheduled",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "interview_id",
+    "application_id",
+    "job_id",
+    "kind",
+    "status"
+  ],
+  "type": "object"
+}
