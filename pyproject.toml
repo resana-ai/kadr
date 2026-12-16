@@ -1,0 +1,125 @@
+[project]
+name = "kadr"
+version = "0.1.0"
+requires-python = ">=3.14"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/publisher", "apps/intake", "apps/screening", "packages/py-common", "apps/platform"]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.16",
+  "mypy>=2.4",
+  "pytest>=9.1",
+  "pytest-cov>=7.1",
+  "anyio>=4.15",
+  "hypothesis>=6.168",
+  "polyfactory>=3.3",
+  "respx>=0.23",
+  "testcontainers[postgres,kafka,redis]>=4.15",
+  "schemathesis>=4.29",
+  "import-linter>=2",
+  "types-jsonschema>=4.25",
+  "types-PyYAML>=6",
+]
+docs = [
+    "diagrams>=0.25",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["apps/web", "apps/careers", "packages/ui", "node_modules", ".cache"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "S", "ASYNC", "PT", "SIM", "PERF", "RUF", "DTZ", "TRY", "FAST"]
+ignore = [
+  "TRY003",
+  "RUF001",
+  "RUF002",
+  "RUF003",
+  "B008",
+  "S104",
+  "S608",
+  "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S106", "S105", "PLR2004", "DTZ001", "S311", "S314"]
+"**/migrations/**" = ["E501"]
+"prompts/**" = ["S101", "T201"]
+"**/settings.py" = ["S105"]
+"packages/py-common/src/kadr_common/worker.py" = ["S105"]
+"packages/py-common/src/kadr_common/model_catalog.py" = ["S606", "T201"]
+"apps/platform/src/kadr_platform/workers/inbound.py" = ["N802"]
+"apps/api/tests/integration/api_harness.py" = ["N802"]
+"apps/platform/src/kadr_platform/services/documents.py" = ["S603"]
+"apps/intake/src/kadr_intake/ocr.py" = ["S603"]
+"apps/platform/tests/unit/test_tracing_off.py" = ["S603"]
+"packages/py-common/src/kadr_common/cron.py" = ["S108", "S603"]
+"scripts/**" = ["T201", "S603", "S607"]
+"docs/diagrams/**" = ["S310"]
+"deploy/cloud/run.py" = ["S603"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["kadr_api", "kadr_common", "kadr_publisher", "kadr_intake", "kadr_screening", "kadr_platform"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["apps/api/src", "apps/publisher/src", "apps/intake/src", "apps/screening/src", "packages/py-common/src", "apps/platform/src"]
+namespace_packages = true
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["aiokafka.*", "testcontainers.*", "docx.*", "pypdf.*", "aioboto3.*", "botocore.*", "boto3.*", "types_aiobotocore_s3.*", "weasyprint.*", "pypdfium2.*", "hijridate.*", "aiosmtpd.*", "asyncpg.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
+markers = [
+  "integration: needs Docker (Testcontainers) or a running PostgreSQL",
+  "contract: OpenAPI and Platform API contract tests",
+  "e2e: runs against the whole compose stack",
+  "ai: needs a language model (OPENROUTER_API_KEY)",
+]
+filterwarnings = [
+  "error",
+  "ignore::DeprecationWarning:testcontainers.*",
+  "ignore::DeprecationWarning:aiokafka.*",
+  "ignore::ResourceWarning",
+  "ignore:.*wait_container_is_ready.*:DeprecationWarning",
+  "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
+]
+pythonpath = ["apps/api/tests/integration"]
+testpaths = ["apps/api/tests", "apps/publisher/tests", "apps/intake/tests", "apps/screening/tests", "packages/py-common/tests", "apps/platform/tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["apps", "packages"]
+omit = ["*/migrations/*", "*/tests/*", "apps/web/*", "apps/careers/*"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]
+
+[tool.importlinter]
+root_packages = ["kadr_api"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "domain stays pure: no FastAPI, SQLAlchemy or I/O"
+type = "forbidden"
+source_modules = ["kadr_api.domain"]
+forbidden_modules = ["fastapi", "sqlalchemy", "httpx", "kadr_api.api", "kadr_api.services", "kadr_api.models"]
+
+[[tool.importlinter.contracts]]
+name = "layers: api -> services -> models -> domain"
+type = "layers"
+layers = ["kadr_api.api", "kadr_api.services", "kadr_api.models", "kadr_api.domain"]
