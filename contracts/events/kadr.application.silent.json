@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kadr.resana.ai/contracts/events/kadr.application.silent.json",
+  "title": "ApplicationSilent",
+  "description": "The data field of the CloudEvent kadr.application.silent.",
+  "additionalProperties": false,
+  "properties": {
+    "application_id": {
+      "title": "Application Id",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "waiting_since": {
+      "format": "date-time",
+      "title": "Waiting Since",
+      "type": "string"
+    },
+    "days": {
+      "title": "Days",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "application_id",
+    "job_id",
+    "waiting_since",
+    "days"
+  ],
+  "type": "object"
+}
