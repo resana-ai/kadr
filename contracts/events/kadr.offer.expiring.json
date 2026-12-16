@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kadr.resana.ai/contracts/events/kadr.offer.expiring.json",
+  "title": "OfferExpiring",
+  "description": "The data field of the CloudEvent kadr.offer.expiring.",
+  "additionalProperties": false,
+  "properties": {
+    "offer_id": {
+      "title": "Offer Id",
+      "type": "string"
+    },
+    "application_id": {
+      "title": "Application Id",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "expiring",
+        "expired"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "offer_id",
+    "application_id",
+    "job_id",
+    "expires_at",
+    "status"
+  ],
+  "type": "object"
+}

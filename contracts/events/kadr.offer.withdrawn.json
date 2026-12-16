@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kadr.resana.ai/contracts/events/kadr.offer.withdrawn.json",
+  "title": "OfferWithdrawn",
+  "description": "The data field of the CloudEvent kadr.offer.withdrawn.",
+  "additionalProperties": false,
+  "properties": {
+    "offer_id": {
+      "title": "Offer Id",
+      "type": "string"
+    },
+    "application_id": {
+      "title": "Application Id",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "offer_id",
+    "application_id",
+    "job_id"
+  ],
+  "type": "object"
+}
