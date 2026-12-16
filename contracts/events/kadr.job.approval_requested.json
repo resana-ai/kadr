@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kadr.resana.ai/contracts/events/kadr.job.approval_requested.json",
+  "title": "JobApprovalRequested",
+  "description": "The data field of the CloudEvent kadr.job.approval_requested.",
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "approval_id": {
+      "title": "Approval Id",
+      "type": "string"
+    },
+    "approver_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Approver Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "job_id",
+    "approval_id",
+    "approver_ids"
+  ],
+  "type": "object"
+}
