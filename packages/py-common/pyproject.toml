@@ -1,0 +1,23 @@
+[project]
+name = "kadr-common"
+version = "0.1.0"
+description = "Code shared by kadr-api and the Kadr workers: ids, Persian text, Jalali dates, CloudEvents, Kafka bus, Resana Core platform client, telemetry."
+requires-python = ">=3.14"
+dependencies = [
+  "pydantic>=2.13",
+  "pydantic-settings>=2.15",
+  "httpx>=0.28",
+  "aiokafka>=0.14",
+  "structlog>=26.1",
+  "sqlalchemy[asyncio]>=2.1",
+  "asyncpg>=0.31",
+  "opentelemetry-sdk>=1.46.2",
+  "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+  "prometheus-client>=0.26",
+  "starlette>=0.48",
+  "uvicorn>=0.37",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
