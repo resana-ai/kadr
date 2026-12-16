@@ -1,0 +1,33 @@
+{
+  "name": "kadr",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @kadr/web dev",
+    "dev:careers": "pnpm --filter @kadr/careers dev",
+    "build": "pnpm -r --filter ./apps/* build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter @kadr/e2e test",
+    "api:types": "uv run python -m kadr_api.export_openapi apps/api/openapi.json && pnpm --filter @kadr/web api:types && pnpm --filter @kadr/careers api:types",
+    "evals": "uv run pytest prompts -o python_files=eval.py -p no:cacheprovider",
+    "load:smoke": "docker run --rm --network kadr_default -v \"$PWD:/work\" -w /work/load -e API_URL=http://api:8000 -e CAREERS_URL=http://careers:3100 grafana/k6:2.3.0 run smoke.js",
+    "load:recruiter": "docker run --rm --network kadr_default -v \"$PWD:/work\" -w /work/load -e API_URL=http://api:8000 -e TOKEN -e ORG grafana/k6:2.3.0 run recruiter.js",
+    "load:apply": "docker run --rm --network kadr_default -v \"$PWD:/work\" -w /work/load -e API_URL=http://api:8000 grafana/k6:2.3.0 run apply.js"
+  },
+  "devDependencies": {
+    "prettier": "3.9.9"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild",
+      "unrs-resolver"
+    ]
+  }
+}

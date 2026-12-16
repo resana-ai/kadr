@@ -1,0 +1,7 @@
+packages:
+  - apps/web
+  - apps/careers
+  - apps/overlay
+  - packages/ui
+  - packages/ts-config
+  - e2e
