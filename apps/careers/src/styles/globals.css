@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "@resana/ui/styles.css";
+
+@source "../../../../packages/ui/src";
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+}
+
+@layer base {
+  :root {
+    --bg: #f6f6f6;
+    --surface: #fff;
+    --surface-2: #ebebeb;
+    --fg: #090909;
+    --muted: #525252;
+    --line: #dbdbdb;
+    --brand: #101010;
+    --brand-ink: #fff;
+    --focus: var(--fg);
+    --accent: var(--fg);
+    --radius-control: 8px;
+  }
+  [data-theme="dark"] {
+    --bg: #090909;
+    --surface: #121212;
+    --surface-2: #1b1b1b;
+    --fg: #f6f6f6;
+    --muted: #ababab;
+    --line: #343434;
+    --brand: #f6f6f6;
+    --brand-ink: #090909;
+  }
+  body {
+    font-feature-settings: "ss01";
+  }
+  [data-slot="field-sign"] {
+    display: inline-flex;
+  }
+  [data-slot="field"] label {
+    line-height: 1.5rem;
+  }
+  :where(main, header) :is(a, button, input, select, textarea):focus-visible {
+    scroll-margin-block: 4rem 6rem;
+  }
+  :is(h1, .prose-job, [data-slot="field"]) {
+    overflow-wrap: anywhere;
+  }
+  [dir="rtl"] .flip-rtl {
+    transform: scaleX(-1);
+  }
+  .prose-job h2 {
+    margin: 1.75rem 0 0.75rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  .prose-job h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .prose-job p {
+    margin: 0.75rem 0;
+  }
+  .prose-job ul {
+    margin: 0.5rem 0 1rem;
+    padding-inline-start: 1.25rem;
+    list-style: disc;
+  }
+  .prose-job li {
+    margin: 0.35rem 0;
+  }
+  .prose-job li::marker {
+    color: var(--brand);
+  }
+}
+
+@utility btn-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--radius-control);
+  background-color: var(--brand);
+  color: var(--brand-ink);
+  font-weight: 600;
+  transition: filter 150ms ease, transform 150ms ease;
+  &:hover {
+    filter: brightness(1.08);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+}
