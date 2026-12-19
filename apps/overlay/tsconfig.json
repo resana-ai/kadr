@@ -1,0 +1,9 @@
+{
+  "extends": "@kadr/ts-config/base.json",
+  "compilerOptions": {
+    "types": ["chrome", "node"],
+    "jsx": "preserve"
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "e2e/**/*.ts", "fixtures/**/*.ts", "build.mjs"],
+  "exclude": ["node_modules", "dist"]
+}
