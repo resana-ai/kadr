@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ t('insights.title') }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/copilot.css">
+<link rel="stylesheet" href="/static/insights.css">
+<div class="in">
+  <section class="in-hero">
+    <div>
+      <h1>{{ t('insights.title') }}</h1>
+      <p class="muted">{{ t('insights.subtitle') }}</p>
+    </div>
+    {% if org %}
+    <div class="in-tools">
+      <nav class="in-range" aria-label="{{ t('insights.range') }}">
+        {% for d in ranges %}<a href="/insights?org={{ org.id }}&days={{ d }}" class="{{ 'on' if report.days == d }}" {{ 'aria-current="page"'|safe if report.days == d }}>{{ t('insights.days', count=d) }}</a>{% endfor %}
+      </nav>
+      <a class="btn sm secondary" href="/exports?dataset=resana.insights">{{ t('insights.export') }}</a>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if not org %}
+  <div class="card empty">{{ t('copilot.no_company') }}</div>
+  {% else %}
+  <p class="faint in-span">{{ t.date(span_from) }} — {{ t.date(span_to) }}</p>
+  {% if report.empty %}
+  <div class="card in-empty">
+    <span class="cp-orb" aria-hidden="true"></span>
+    <h2>{{ t('insights.empty_title') }}</h2>
+    <p class="muted">{{ t('insights.empty_body') }}</p>
+  </div>
+  {% endif %}
+  <section class="in-grid" aria-label="{{ t('insights.headline') }}">
+    {% for key in report.headline %}{% set m = report.metrics[key] %}
+    <article class="in-tile">
+      <h2>{{ m.label }}</h2>
+      <p class="in-value num">{{ t.num(m.total) }}</p>
+      <p class="in-delta {{ 'up' if m.delta is not none and m.delta > 0 else ('down' if m.delta is not none and m.delta < 0 else '') }}">
+        {% if m.delta is none and m.total == 0 %}{{ t('insights.no_data') }}{% elif m.delta is none %}{{ t('insights.no_previous') }}{% elif m.delta > 0 %}{{ t('insights.up', value=t.num(m.delta)) }}{% elif m.delta < 0 %}{{ t('insights.down', value=t.num(-m.delta)) }}{% else %}{{ t('insights.no_change') }}{% endif %}
+        <span class="faint">{{ t('insights.vs_previous') }}</span>
+      </p>
+      <svg class="in-spark" viewBox="0 0 {{ width }} {{ height }}" preserveAspectRatio="none" aria-hidden="true">
+        <polygon class="in-spark-area" points="{{ lines[key].area }}"></polygon>
+        <polyline class="in-spark-line" points="{{ lines[key].line }}"></polyline>
+      </svg>
+    </article>
+    {% endfor %}
+  </section>
+
+  <div class="in-layout">
+    <section class="card in-funnel">
+      <div class="card-head"><div><h2>{{ t('insights.funnel') }}</h2><p>{{ t('insights.funnel_lead') }}</p></div></div>
+      <ol>
+        {% for step in report.funnel %}
+        <li>
+          <div class="in-step-head"><span>{{ step.label }}</span><span class="num"><strong>{{ t.num(step.value) }}</strong>{% if step.conversion is not none %} <span class="faint">· {{ t('insights.percent', value=t.num(step.conversion)) }}</span>{% endif %}</span></div>
+          <div class="in-bar"><span class="w-{{ ((step.share / 5)|round(0, 'ceil') * 5)|int }}"></span></div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    <aside class="in-side">
+      <section class="card flat">
+        <h3>{{ t('insights.copilot') }}</h3>
+        <dl class="in-facts">
+          <div><dt>{{ t('insights.copilot_runs') }}</dt><dd class="num">{{ t.num(report.core.copilot_runs) }}</dd></div>
+          <div><dt>{{ t('insights.automation_runs') }}</dt><dd class="num">{{ t.num(report.core.automation_runs) }}</dd></div>
+          <div><dt>{{ t('insights.specialist_runs') }}</dt><dd class="num">{{ t.num(report.core.specialist_runs) }}</dd></div>
+          <div><dt>{{ t('insights.approvals') }}</dt><dd class="num">{{ t.num(report.core.approvals_granted) }} / {{ t.num(report.core.approvals_requested) }}</dd></div>
+          <div><dt>{{ t('insights.exports') }}</dt><dd class="num">{{ t.num(report.core.exports) }}</dd></div>
+        </dl>
+        <svg class="in-spark wide" viewBox="0 0 {{ width }} {{ height }}" preserveAspectRatio="none" aria-hidden="true">
+          <polygon class="in-spark-area ai" points="{{ lines.copilot.area }}"></polygon>
+          <polyline class="in-spark-line ai" points="{{ lines.copilot.line }}"></polyline>
+        </svg>
+      </section>
+      <section class="card flat">
+        <h3>{{ t('insights.by_product') }}</h3>
+        {% if products %}
+        <table class="table in-products">
+          <thead><tr><th>{{ t('insights.product') }}</th><th>{{ report.metrics.applications.label }}</th><th>{{ report.metrics.hires.label }}</th></tr></thead>
+          <tbody>
+            {% for p in products %}<tr><td><span class="cp-dot p-{{ p.id }}"></span> {{ p.name }}</td><td class="num">{{ t.num(p.applications) }}</td><td class="num">{{ t.num(p.hires) }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="faint">{{ t('insights.no_products') }}</p>{% endif %}
+      </section>
+    </aside>
+  </div>
+  {% if report.other_events %}
+  <details class="card flat in-other">
+    <summary>{{ t('insights.all_events') }}</summary>
+    <table class="table"><tbody>
+      {% for name, n in report.other_events.items() %}<tr><td class="ltr">{{ name }}</td><td class="num">{{ t.num(n) }}</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
