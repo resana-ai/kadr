@@ -1,0 +1,34 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, password %}
+{% block title %}{{ t('account.security') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('account.security') }}</h1><p class="section-sub">{{ t('account.security_lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+<form class="card" method="post" action="/account/password">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('account.password_title') }}</h2><p>{{ t('account.password_lead') if user.password_hash else t('account.password_set_lead') }}</p></div></div>
+  <div class="grid-2">
+    {% if user.password_hash %}{{ password("current", "current_password", t('account.current_password'), t) }}{% endif %}
+    {{ password("new", "new_password", t('auth.new_password'), t, autocomplete="new-password", hint=t('auth.password_hint')) }}
+  </div>
+  <button class="btn" type="submit">{{ t('account.update_password') }}</button>
+</form>
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('account.sessions') }}</h2><p>{{ t('account.sessions_lead') }}</p></div>
+    <form method="post" action="/account/sessions/revoke-others" data-confirm="{{ t('account.revoke_others_confirm') }}">{{ csrf_field(csrf) }}<button class="btn sm secondary" type="submit">{{ t('account.revoke_others') }}</button></form>
+  </div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{{ t('account.device') }}</th><th>{{ t('account.last_seen') }}</th><th>{{ t('account.method') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr>
+        <td><strong class="ltr">{{ (s.user_agent or '—')[:60] }}</strong><div class="faint ltr">{{ s.ip or '' }}</div></td>
+        <td>{{ t.datetime(s.last_seen_at, user.timezone) }}</td>
+        <td><span class="badge">{{ t('auth.method.' ~ s.auth_method) }}</span></td>
+        <td>{% if s.id == current %}<span class="badge green">{{ t('account.this_device') }}</span>{% else %}<form method="post" action="/account/sessions/{{ s.id }}/revoke">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('account.revoke') }}</button></form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}
