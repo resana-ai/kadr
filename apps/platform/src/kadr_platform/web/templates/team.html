@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}{{ t('team.title') }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/copilot.css">
+<link rel="stylesheet" href="/static/team.css">
+<div class="tm" data-csrf="{{ csrf }}" data-org="{{ org.id if org else '' }}" data-lang="{{ lang }}">
+  <section class="tm-hero">
+    <div>
+      <span class="cp-chip"><span class="cp-spark" aria-hidden="true"></span>{{ t('copilot.badge') }}</span>
+      <h1>{{ t('team.title') }}</h1>
+      <p class="muted">{{ t('team.subtitle') }}</p>
+    </div>
+    {% if org and orgs|length > 1 %}
+    <form method="get" action="/agents" class="tm-org">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <label class="sr-only" for="tm-org">{{ t('copilot.company') }}</label>
+      <select id="tm-org" name="org" class="input" data-autosubmit>
+        {% for o in orgs %}<option value="{{ o.id }}" {{ 'selected' if o.id == org.id }}>{{ o.name }}</option>{% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </section>
+
+  {% if not org %}
+  <div class="card empty">{{ t('copilot.no_company') }}</div>
+  {% else %}
+  <nav class="tabs" aria-label="{{ t('team.sections') }}">
+    <a class="tab {{ 'active' if tab == 'agents' }}" href="/agents?org={{ org.id }}&tab=agents" {{ 'aria-current="page"'|safe if tab == 'agents' }}>{{ t('team.agents') }} <span class="tm-count num">{{ t.num(agents|length) }}</span></a>
+    <a class="tab {{ 'active' if tab == 'skills' }}" href="/agents?org={{ org.id }}&tab=skills" {{ 'aria-current="page"'|safe if tab == 'skills' }}>{{ t('team.skills') }} <span class="tm-count num">{{ t.num(skills|length) }}</span></a>
+    <a class="tab {{ 'active' if tab == 'connectors' }}" href="/agents?org={{ org.id }}&tab=connectors" {{ 'aria-current="page"'|safe if tab == 'connectors' }}>{{ t('team.connectors') }} <span class="tm-count num">{{ t.num(connectors|length) }}</span></a>
+  </nav>
+
+  {% if tab == 'agents' %}
+  <div class="tm-head">
+    <p class="muted">{{ t('team.agents_about') }}</p>
+    {% if can_configure %}<button type="button" class="btn sm" data-new="agent">+ {{ t('team.agent_new') }}</button>{% endif %}
+  </div>
+  <div class="tm-grid">
+    {% for a in agents %}
+    <article class="card tm-card {{ 'off' if not a.enabled }}" data-kind="agent" data-slug="{{ a.slug }}" data-item='{{ a|tojson }}'>
+      <header class="tm-card-head">
+        <span class="tm-mark {{ 'p-' ~ a.products[0] if a.products else 'p-resana' }}" aria-hidden="true">{{ a.name[:1] }}</span>
+        <div class="tm-card-title">
+          <h2 dir="auto">{{ a.name }}</h2>
+          <span class="faint ltr">{{ a.slug }}</span>
+        </div>
+        {% if can_configure %}<label class="cp-switch" title="{{ t('team.enabled') }}"><input type="checkbox" data-toggle {{ 'checked' if a.enabled }} aria-label="{{ t('team.enabled') }}"><span aria-hidden="true"></span></label>{% endif %}
+      </header>
+      <p class="tm-about" dir="auto">{{ a.description }}</p>
+      <ul class="tm-tags">
+        {% if a.read_only %}<li class="tm-tag">{{ t('team.reads_only') }}</li>{% endif %}
+        {% for p in a.products %}<li class="tm-tag"><span class="cp-dot p-{{ p }}"></span>{{ a.product_names[loop.index0] }}</li>{% endfor %}
+        {% if not a.products and not a.read_only %}<li class="tm-tag">{{ t('team.every_product') }}</li>{% endif %}
+        {% if a.skills %}<li class="tm-tag">{{ t('team.skills_count', count=a.skills|length) }}</li>{% endif %}
+        <li class="tm-tag {{ 'quiet' if a.builtin }}">{{ t('team.builtin') if a.builtin else t('team.custom') }}</li>
+      </ul>
+      {% if not a.reachable %}<p class="tm-note">{{ t('team.not_connected') }}</p>{% endif %}
+      <footer class="tm-card-foot">
+        <a class="btn sm secondary {{ 'disabled' if not a.enabled or not a.reachable }}" {% if a.enabled and a.reachable %}href="/copilot?org={{ org.id }}&agent={{ a.slug }}"{% else %}aria-disabled="true"{% endif %}>{{ t('team.ask', name=a.name) }}</a>
+        <span class="spacer"></span>
+        <button type="button" class="linkish" data-show>{{ t('team.details') }}</button>
+        {% if can_configure and not a.builtin %}<button type="button" class="linkish" data-edit>{{ t('team.edit') }}</button><button type="button" class="cp-x" data-delete aria-label="{{ t('team.delete') }}" title="{{ t('team.delete') }}">×</button>{% endif %}
+      </footer>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if tab == 'skills' %}
+  <div class="tm-head">
+    <p class="muted">{{ t('team.skills_about') }}</p>
+    {% if can_configure %}<button type="button" class="btn sm" data-new="skill">+ {{ t('team.skill_new') }}</button>{% endif %}
+  </div>
+  <div class="tm-grid">
+    {% for s in skills %}
+    <article class="card tm-card {{ 'off' if not s.enabled }}" data-kind="skill" data-slug="{{ s.slug }}" data-item='{{ s|tojson }}'>
+      <header class="tm-card-head">
+        <span class="tm-mark book" aria-hidden="true"></span>
+        <div class="tm-card-title">
+          <h2 dir="auto">{{ s.name }}</h2>
+          <span class="faint ltr">{{ s.slug }}</span>
+        </div>
+        {% if can_configure %}<label class="cp-switch" title="{{ t('team.enabled') }}"><input type="checkbox" data-toggle {{ 'checked' if s.enabled }} aria-label="{{ t('team.enabled') }}"><span aria-hidden="true"></span></label>{% endif %}
+      </header>
+      <p class="tm-about" dir="auto">{{ s.description }}</p>
+      <ul class="tm-tags">
+        {% for p in s.products %}<li class="tm-tag"><span class="cp-dot p-{{ p }}"></span>{{ s.product_names[loop.index0] }}</li>{% endfor %}
+        {% if s.tools %}<li class="tm-tag">{{ t('copilot.tools_count', count=s.tools|length) }}</li>{% endif %}
+        <li class="tm-tag {{ 'quiet' if s.builtin }}">{{ t('team.builtin') if s.builtin else t('team.custom') }}</li>
+      </ul>
+      <footer class="tm-card-foot">
+        <a class="btn sm secondary {{ 'disabled' if not s.enabled }}" {% if s.enabled %}href="/copilot?org={{ org.id }}&skill={{ s.slug }}"{% else %}aria-disabled="true"{% endif %}>{{ t('team.use') }}</a>
+        <span class="spacer"></span>
+        <button type="button" class="linkish" data-show>{{ t('team.read') }}</button>
+        {% if can_configure and not s.builtin %}<button type="button" class="linkish" data-edit>{{ t('team.edit') }}</button><button type="button" class="cp-x" data-delete aria-label="{{ t('team.delete') }}" title="{{ t('team.delete') }}">×</button>{% endif %}
+      </footer>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if tab == 'connectors' %}
+  <div class="tm-head">
+    <p class="muted">{{ t('team.connectors_about') }}</p>
+    {% if can_configure %}<button type="button" class="btn sm" data-new="connector">+ {{ t('team.connector_new') }}</button>{% endif %}
+  </div>
+  {% if not connectors %}
+  <div class="card tm-empty">
+    <span class="tm-mark plug" aria-hidden="true"></span>
+    <h2>{{ t('team.connectors_empty') }}</h2>
+    <p class="muted">{{ t('team.connectors_empty_body') }}</p>
+  </div>
+  {% endif %}
+  <div class="tm-list">
+    {% for c in connectors %}
+    <article class="card tm-row {{ 'off' if not c.enabled }}" data-kind="connector" data-slug="{{ c.slug }}" data-item='{{ c|tojson }}'>
+      <header class="tm-card-head">
+        <span class="tm-mark plug" aria-hidden="true"></span>
+        <div class="tm-card-title">
+          <h2 dir="auto">{{ c.name }}</h2>
+          <span class="faint ltr">{{ c.slug }} · {{ c.url }}</span>
+        </div>
+        {% if can_configure %}<label class="cp-switch" title="{{ t('team.enabled') }}"><input type="checkbox" data-toggle {{ 'checked' if c.enabled }} aria-label="{{ t('team.enabled') }}"><span aria-hidden="true"></span></label>{% endif %}
+      </header>
+      {% if c.last_error %}<p class="alert error" role="status"><span class="dot"></span>{{ t('team.connector_error') }} <span class="ltr" dir="ltr">{{ c.last_error }}</span></p>{% endif %}
+      <ul class="tm-tools">
+        {% for tool in c.tools %}
+        <li><span class="cp-toolname ltr">{{ tool.name }}</span><span class="cp-class {{ tool.class }}">{{ t('copilot.class_' ~ tool.class) }}</span><span class="faint" dir="auto">{{ tool.description }}</span></li>
+        {% else %}
+        <li class="faint">{{ t('team.connector_no_tools') }}</li>
+        {% endfor %}
+      </ul>
+      <footer class="tm-card-foot">
+        <span class="tm-tag">{{ t('team.trust_' ~ c.trust) }}</span>
+        {% if c.has_secret %}<span class="tm-tag quiet">{{ t('team.secret_set') }}</span>{% endif %}
+        <span class="spacer"></span>
+        {% if can_configure %}<button type="button" class="linkish" data-refresh>{{ t('team.refresh') }}</button><button type="button" class="linkish" data-edit>{{ t('team.edit') }}</button><button type="button" class="cp-x" data-delete aria-label="{{ t('team.delete') }}" title="{{ t('team.delete') }}">×</button>{% endif %}
+      </footer>
+    </article>
+    {% endfor %}
+  </div>
+  <p class="faint tm-foot">{{ t('team.connectors_safety') }}</p>
+  {% endif %}
+
+  <dialog class="cp-dialog card" data-dialog="show">
+    <div class="stack">
+      <h2 data-show-title dir="auto"></h2>
+      <p class="muted" data-show-about dir="auto"></p>
+      <pre class="tm-text" data-show-text dir="ltr"></pre>
+      <ul class="tm-tags" data-show-tags></ul>
+      <form method="dialog" class="row"><span class="spacer"></span><button class="btn ghost">{{ t('team.close') }}</button></form>
+    </div>
+  </dialog>
+
+  {% if can_configure %}
+  <dialog class="cp-dialog card" data-dialog="skill">
+    <form method="dialog" class="stack" data-form="skill">
+      <h2 data-form-title data-new-label="{{ t('team.skill_new') }}" data-edit-label="{{ t('team.skill_edit') }}"></h2>
+      <p class="faint">{{ t('team.skill_hint') }}</p>
+      <label class="field"><span>{{ t('team.name') }}</span><input class="input" name="name" required minlength="3" maxlength="120" dir="auto"></label>
+      <label class="field"><span>{{ t('team.slug') }}</span><input class="input ltr" name="slug" required minlength="3" maxlength="60" pattern="[a-z][a-z0-9-]{2,59}" dir="ltr" placeholder="night-shift-check"><span class="hint">{{ t('team.slug_hint') }}</span></label>
+      <label class="field"><span>{{ t('team.description') }}</span><input class="input" name="description" required minlength="10" maxlength="400" dir="auto"><span class="hint">{{ t('team.skill_description_hint') }}</span></label>
+      <label class="field"><span>{{ t('team.instructions') }}</span><textarea class="input" name="instructions" rows="9" required minlength="20" maxlength="6000" dir="auto" placeholder="{{ t('team.skill_instructions_hint') }}"></textarea></label>
+      <label class="field"><span>{{ t('team.tools') }}</span><input class="input ltr" name="tools" dir="ltr" placeholder="kadr.list_jobs, kadr.add_note"><span class="hint">{{ t('team.tools_hint') }}</span></label>
+      <p class="cp-form-error" data-error role="alert" hidden></p>
+      <div class="row"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>{{ t('copilot.cancel') }}</button><button class="btn" value="save">{{ t('copilot.save') }}</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="cp-dialog card" data-dialog="agent">
+    <form method="dialog" class="stack" data-form="agent">
+      <h2 data-form-title data-new-label="{{ t('team.agent_new') }}" data-edit-label="{{ t('team.agent_edit') }}"></h2>
+      <p class="faint">{{ t('team.agent_hint') }}</p>
+      <label class="field"><span>{{ t('team.name') }}</span><input class="input" name="name" required minlength="3" maxlength="120" dir="auto"></label>
+      <label class="field"><span>{{ t('team.slug') }}</span><input class="input ltr" name="slug" required minlength="3" maxlength="60" pattern="[a-z][a-z0-9-]{2,59}" dir="ltr" placeholder="night-crew"><span class="hint">{{ t('team.slug_hint') }}</span></label>
+      <label class="field"><span>{{ t('team.description') }}</span><input class="input" name="description" required minlength="10" maxlength="400" dir="auto"><span class="hint">{{ t('team.agent_description_hint') }}</span></label>
+      <label class="field"><span>{{ t('team.role') }}</span><textarea class="input" name="instructions" rows="5" required minlength="20" maxlength="4000" dir="auto" placeholder="{{ t('team.role_hint') }}"></textarea></label>
+      <fieldset class="cp-fieldset">
+        <legend>{{ t('team.works_in') }}</legend>
+        {% for s in scopes %}<label class="check"><input type="checkbox" name="products" value="{{ s.id }}"> <span><span class="cp-dot p-{{ s.id }}"></span> {{ s.name }}</span></label>{% endfor %}
+        <span class="hint faint">{{ t('team.works_in_hint') }}</span>
+      </fieldset>
+      <fieldset class="cp-fieldset">
+        <legend>{{ t('team.starts_with') }}</legend>
+        <div class="tm-checks">
+          {% for s in skill_options %}<label class="check"><input type="checkbox" name="skills" value="{{ s.slug }}"> <span dir="auto">{{ s.name }}</span></label>{% endfor %}
+        </div>
+      </fieldset>
+      <div class="tm-pair">
+        <label class="field"><span>{{ t('copilot.model') }}</span>
+          <select class="input" name="model"><option value="">{{ t('team.model_default') }}</option>{% for m in models %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select>
+        </label>
+        <label class="field"><span>{{ t('copilot.max_steps') }}</span><input class="input" type="number" name="max_steps" min="1" max="15" value="8"></label>
+      </div>
+      <p class="cp-form-error" data-error role="alert" hidden></p>
+      <div class="row"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>{{ t('copilot.cancel') }}</button><button class="btn" value="save">{{ t('copilot.save') }}</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="cp-dialog card" data-dialog="connector">
+    <form method="dialog" class="stack" data-form="connector">
+      <h2 data-form-title data-new-label="{{ t('team.connector_new') }}" data-edit-label="{{ t('team.connector_edit') }}"></h2>
+      <p class="faint">{{ t('team.connector_hint') }}</p>
+      <label class="field"><span>{{ t('team.name') }}</span><input class="input" name="name" required minlength="2" maxlength="120" dir="auto"></label>
+      <label class="field"><span>{{ t('team.slug') }}</span><input class="input ltr" name="slug" required minlength="2" maxlength="24" pattern="[a-z][a-z0-9-]{1,23}" dir="ltr" placeholder="payscale"><span class="hint">{{ t('team.connector_slug_hint') }}</span></label>
+      <label class="field"><span>{{ t('team.address') }}</span><input class="input ltr" name="url" type="url" required maxlength="500" dir="ltr" placeholder="https://mcp.example.com/mcp"></label>
+      <div class="tm-pair">
+        <label class="field"><span>{{ t('team.header') }}</span><input class="input ltr" name="header_name" maxlength="80" dir="ltr" placeholder="Authorization"></label>
+        <label class="field"><span>{{ t('team.secret') }}</span><input class="input ltr" name="secret" type="password" maxlength="4000" dir="ltr" autocomplete="off" placeholder="{{ t('team.secret_hint') }}"></label>
+      </div>
+      <fieldset class="cp-fieldset">
+        <legend>{{ t('team.trust') }}</legend>
+        <label class="check"><input type="radio" name="trust" value="reads" checked> <span><strong>{{ t('team.trust_reads') }}</strong><br><span class="faint">{{ t('team.trust_reads_hint') }}</span></span></label>
+        <label class="check"><input type="radio" name="trust" value="ask"> <span><strong>{{ t('team.trust_ask') }}</strong><br><span class="faint">{{ t('team.trust_ask_hint') }}</span></span></label>
+        <label class="check"><input type="radio" name="trust" value="trusted"> <span><strong>{{ t('team.trust_trusted') }}</strong><br><span class="faint">{{ t('team.trust_trusted_hint') }}</span></span></label>
+      </fieldset>
+      <p class="cp-form-error" data-error role="alert" hidden></p>
+      <div class="row"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>{{ t('copilot.cancel') }}</button><button class="btn" value="save">{{ t('copilot.save') }}</button></div>
+    </form>
+  </dialog>
+  {% endif %}
+  {% endif %}
+</div>
+<script id="tm-i18n" type="application/json">{{ {
+  'confirm_delete': t('team.confirm_delete'), 'saved': t('copilot.saved'), 'failed': t('team.failed'),
+  'refreshed': t('team.refreshed'), 'tools': t('team.tools'), 'works_in': t('team.works_in'),
+  'starts_with': t('team.starts_with')
+}|tojson }}</script>
+<script src="/static/team.js" defer></script>
+{% endblock %}
