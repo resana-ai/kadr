@@ -1,0 +1,18 @@
+.ws { display: grid; gap: 16px; }
+.ws-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.ws-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.ws-swatch { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(11, 16, 32, 0.12); background: var(--swatch); cursor: pointer; padding: 0; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow 0.15s ease-out; }
+.ws-swatch.on, .ws-swatch:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--swatch); }
+.ws-custom { display: inline-flex; align-items: center; gap: 8px; }
+.ws-custom input[type="color"] { width: 40px; height: 40px; padding: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); cursor: pointer; }
+.ws-custom .input { width: 120px; font-family: var(--font-en); }
+.ws-apply { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.ws-preview { --p: #0369a1; --p-fg: #0369a1; --p-soft: rgb(3 105 161 / 0.12); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper); }
+.ws-preview-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 600; box-shadow: inset 2px 0 0 var(--p); }
+[dir="rtl"] .ws-preview-bar { box-shadow: inset -2px 0 0 var(--p); }
+.ws-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--p); }
+.ws-preview-body { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 14px; }
+.ws-chip { padding: 2px 10px; border-radius: 999px; background: var(--p-soft); color: var(--p-fg); font-size: 12.5px; font-weight: 600; }
+.ws-link { color: var(--p-fg); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.ws-button { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 8px; background: var(--p); color: #fff; font-size: 13.5px; font-weight: 600; }
+.ws-section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
