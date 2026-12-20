@@ -1,0 +1,51 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}{{ t('account.companion') }}{% endblock %}
+{% block panel %}
+<meta name="resana-companion" content="1">
+<div><h1 class="section-title">{{ t('account.companion') }}</h1><p class="section-sub">{{ t('companion.lead') }}</p></div>
+<div class="card stack" id="companion" data-core="{{ core }}"{% if code %} data-code="{{ code.code }}"{% endif %}>
+  <div class="row spread">
+    <div><strong id="companion-state" data-checking="{{ t('companion.checking') }}" data-missing="{{ t('companion.missing') }}" data-ready="{{ t('companion.ready') }}" data-paired="{{ t('companion.paired') }}">{{ t('companion.checking') }}</strong><div class="faint">{{ t('companion.how') }}</div></div>
+  </div>
+  {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+  {% if code %}
+  <div class="stack" role="status">
+    <strong>{{ t('companion.confirm_title') }}</strong>
+    <p class="faint">{{ t('companion.confirm_body') }}</p>
+    <p class="ltr pair-code">{{ code.code }}</p>
+    <p class="faint">{{ t('companion.expires', when=t.datetime(code.expires_at)) }}</p>
+    <a class="btn sm secondary" href="/account/companion">{{ t('companion.done') }}</a>
+  </div>
+  {% elif orgs %}
+  <form method="post" action="/account/companion/pair" class="row">
+    {{ csrf_field(csrf) }}
+    {% if orgs|length > 1 %}
+    <label class="field"><span>{{ t('companion.for_org') }}</span>
+      <select name="org_id">{% for org in orgs %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}</select>
+    </label>
+    {% else %}<input type="hidden" name="org_id" value="{{ orgs[0].id }}">{% endif %}
+    <button class="btn" type="submit">{{ t('companion.pair') }}</button>
+  </form>
+  {% else %}
+  <p class="faint">{{ t('companion.no_org') }}</p>
+  {% endif %}
+</div>
+<div class="card">
+  <h2 class="card-heading">{{ t('companion.devices') }}</h2>
+  {% if devices %}
+  <div class="stack">
+  {% for d in devices %}
+    <div class="row spread">
+      <div><strong>{{ d.name }}</strong> <span class="badge">{{ t('companion.online') if d.online else t('companion.offline') }}</span>
+        <div class="faint">{{ d.org }}{% if d.browser %} · {{ d.browser }}{% endif %}{% if d.last_seen_at %} · {{ t('companion.seen', when=t.datetime(d.last_seen_at)) }}{% endif %}</div></div>
+      <form method="post" action="/account/companion/{{ d.id }}/unpair" data-confirm="{{ t('companion.unpair_confirm', name=d.name) }}">{{ csrf_field(csrf) }}<button class="btn sm secondary" type="submit">{{ t('companion.unpair') }}</button></form>
+    </div>
+  {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><div class="art"></div><p>{{ t('companion.none') }}</p></div>
+  {% endif %}
+</div>
+<script src="/static/companion.js" defer></script>
+{% endblock %}
