@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}{{ t('copilot.title') }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/copilot.css">
+<div class="cp" data-csrf="{{ csrf }}" data-org="{{ org.id if org else '' }}" data-lang="{{ lang }}" data-settings='{{ settings_json|default("{}") }}'>
+  <section class="cp-hero">
+    <div class="cp-hero-text">
+      <span class="cp-chip"><span class="cp-spark" aria-hidden="true"></span>{{ t('copilot.badge') }}</span>
+      <h1>{{ t('copilot.title') }}</h1>
+      <p class="muted">{{ t('copilot.subtitle') }}</p>
+    </div>
+    {% if org %}
+    <div class="cp-hero-side">
+      {% if orgs|length > 1 %}
+      <form method="get" action="/copilot" class="cp-org">
+        <label class="sr-only" for="cp-org">{{ t('copilot.company') }}</label>
+        <select id="cp-org" name="org" class="input" data-autosubmit>
+          {% for o in orgs %}<option value="{{ o.id }}" {{ 'selected' if o.id == org.id }}>{{ o.name }}</option>{% endfor %}
+        </select>
+      </form>
+      {% else %}
+      <span class="cp-company">{{ org.name }}</span>
+      {% endif %}
+      {% if came_from %}<span class="cp-from">↩ {{ t('copilot.opened_from', product=came_from) }}</span>{% endif %}
+      <span class="cp-autonomy {{ settings.autonomy }}" data-autonomy-label>{{ autonomy_label }}</span>
+      {% if can_configure %}<button type="button" class="btn sm secondary" data-open-settings>{{ t('copilot.settings') }}</button>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if not org %}
+  <div class="card empty">{{ t('copilot.no_company') }}</div>
+  {% else %}
+  <div class="cp-layout">
+    <div class="cp-main">
+      <form class="cp-composer card" data-composer>
+        <label class="sr-only" for="cp-goal">{{ t('copilot.goal') }}</label>
+        <textarea id="cp-goal" name="goal" rows="3" maxlength="2000" placeholder="{{ t('copilot.placeholder') }}" required>{{ preset_goal|default('') }}</textarea>
+        <div class="cp-pickers">
+          <label class="cp-picker"><span>{{ t('copilot.pick_agent') }}</span>
+            <select name="agent" class="input sm">
+              <option value="">{{ t('copilot.pick_agent_default') }}</option>
+              {% for a in team_agents %}<option value="{{ a.slug }}" {{ 'selected' if a.slug == preset_agent }}>{{ a.name }}</option>{% endfor %}
+            </select>
+          </label>
+          <label class="cp-picker"><span>{{ t('copilot.pick_skill') }}</span>
+            <select name="skill" class="input sm">
+              <option value="">{{ t('copilot.pick_skill_default') }}</option>
+              {% for sk in team_skills %}<option value="{{ sk.slug }}" {{ 'selected' if sk.slug == preset_skill }}>{{ sk.name }}</option>{% endfor %}
+            </select>
+          </label>
+          <a class="cp-team-link" href="/agents?org={{ org.id }}">{{ t('copilot.manage_team') }}</a>
+        </div>
+        <div class="cp-composer-foot">
+          <div class="cp-examples" aria-label="{{ t('copilot.try') }}">
+            {% for e in examples %}<button type="button" class="cp-example" data-example>{{ e }}</button>{% endfor %}
+          </div>
+          <button type="submit" class="btn flow" data-send>{{ t('copilot.send') }}</button>
+        </div>
+      </form>
+      <div class="cp-thread" data-thread aria-live="polite"></div>
+      <template data-empty>
+        <section class="cp-brief" data-briefing aria-busy="true">
+          <header class="cp-brief-head">
+            <span class="cp-orb sm" aria-hidden="true"></span>
+            <div class="cp-brief-title">
+              <h2>{{ t('copilot.briefing_title') }}</h2>
+              <span class="faint" data-brief-meta>{{ t('copilot.briefing_loading') }}</span>
+            </div>
+            <button type="button" class="btn sm ghost cp-refresh" data-brief-refresh aria-label="{{ t('copilot.briefing_refresh') }}" title="{{ t('copilot.briefing_refresh') }}"><span aria-hidden="true">↻</span></button>
+          </header>
+          <p class="cp-brief-headline" data-brief-headline dir="auto"><span class="cp-skel w70"></span></p>
+          <div class="cp-ideas" data-brief-items>
+            <div class="cp-idea skeleton"><span class="cp-skel w40"></span><span class="cp-skel w90"></span><span class="cp-skel w70"></span></div>
+            <div class="cp-idea skeleton"><span class="cp-skel w40"></span><span class="cp-skel w90"></span><span class="cp-skel w70"></span></div>
+            <div class="cp-idea skeleton"><span class="cp-skel w40"></span><span class="cp-skel w90"></span><span class="cp-skel w70"></span></div>
+          </div>
+        </section>
+        <div class="cp-welcome">
+          <h2>{{ t('copilot.welcome_title') }}</h2>
+          <p class="muted">{{ t('copilot.welcome_body') }}</p>
+          <ul class="cp-rules">
+            <li><span class="cp-class read">{{ t('copilot.class_read') }}</span>{{ t('copilot.rule_read') }}</li>
+            <li><span class="cp-class outward">{{ t('copilot.class_outward') }}</span>{{ t('copilot.rule_outward') }}</li>
+            <li><span class="cp-class critical">{{ t('copilot.class_critical') }}</span>{{ t('copilot.rule_critical') }}</li>
+          </ul>
+        </div>
+      </template>
+    </div>
+    <aside class="cp-side">
+      <div class="card flat">
+        <h3>{{ t('copilot.products') }}</h3>
+        <ul class="cp-products">
+          {% for p in products %}<li><span class="cp-dot p-{{ p.id }}"></span>{{ p.name }}<span class="faint">{{ t('copilot.tools_count', count=p.tools) }}</span></li>{% else %}<li class="faint">{{ t('copilot.no_products') }}</li>{% endfor %}
+        </ul>
+        <p class="faint cp-mcp">{{ t('copilot.mcp_hint') }} <code class="ltr">/mcp</code></p>
+      </div>
+      <div class="card flat cp-autos">
+        <h3><span aria-hidden="true">⚡</span> {{ t('copilot.automations') }}</h3>
+        <ul class="cp-autolist">
+          {% for a in automations %}
+          <li data-automation="{{ a.id }}">
+            <div class="cp-auto-main">
+              <strong dir="auto">{{ a.name }}</strong>
+              <span class="faint">{{ a.trigger_label }}{% if a.agent %} · {{ agent_names.get(a.agent, a.agent) }}{% endif %} · {{ t('copilot.automation_runs', count=a.runs) }}</span>
+            </div>
+            {% if can_configure %}
+            <label class="cp-switch" title="{{ t('copilot.automation_enabled') }}"><input type="checkbox" data-toggle-automation {{ 'checked' if a.enabled }} aria-label="{{ t('copilot.automation_enabled') }}"><span aria-hidden="true"></span></label>
+            <button type="button" class="cp-x" data-delete-automation aria-label="{{ t('copilot.automation_delete') }}" title="{{ t('copilot.automation_delete') }}">×</button>
+            {% endif %}
+          </li>
+          {% else %}<li class="faint">{{ t('copilot.automation_empty') }}</li>{% endfor %}
+        </ul>
+        {% if can_configure %}<button type="button" class="btn sm secondary cp-new-auto" data-new-automation>+ {{ t('copilot.automation_new') }}</button>{% endif %}
+      </div>
+      <div class="card flat">
+        <h3>{{ t('copilot.recent') }}</h3>
+        <ul class="cp-recent">
+          {% for r in runs %}<li><button type="button" class="linkish" dir="auto" data-run="{{ r.id }}">{% if r.automation_id %}<span class="cp-bolt" aria-label="{{ t('copilot.automation_label') }}">⚡</span> {% endif %}{{ r.goal[:70] }}</button><span class="cp-status s-{{ r.status }}">{{ status_labels[r.status] }}</span></li>{% else %}<li class="faint">{{ t('copilot.no_runs') }}</li>{% endfor %}
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  {% if can_configure %}
+  <dialog class="cp-dialog card" data-automation-dialog>
+    <form method="dialog" data-automation-form class="stack">
+      <h2><span aria-hidden="true">⚡</span> {{ t('copilot.automation_new') }}</h2>
+      <p class="faint">{{ t('copilot.automation_hint') }}</p>
+      <div class="cp-recipes" aria-label="{{ t('copilot.automation_recipes') }}">
+        {% for r in automation_catalog.recipes %}<button type="button" class="cp-example" data-recipe='{{ r|tojson }}'>{{ r.name }}</button>{% endfor %}
+      </div>
+      <label class="field"><span>{{ t('copilot.automation_trigger') }}</span>
+        <select class="input" name="trigger" required>
+          {% for tr in automation_catalog.triggers %}<option value="{{ tr.type }}">{{ tr.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field"><span>{{ t('copilot.automation_name') }}</span><input class="input" name="name" required minlength="3" maxlength="120" dir="auto"></label>
+      <label class="field"><span>{{ t('copilot.automation_instruction') }}</span><textarea class="input" name="instruction" rows="4" required minlength="10" maxlength="2000" dir="auto"></textarea></label>
+      <label class="field"><span>{{ t('copilot.automation_agent') }}</span>
+        <select class="input" name="agent"><option value="">{{ t('copilot.pick_agent_default') }}</option>{% for a in team_agents %}<option value="{{ a.slug }}">{{ a.name }}</option>{% endfor %}</select>
+      </label>
+      <label class="field"><span>{{ t('copilot.automation_language') }}</span>
+        <select class="input" name="locale"><option value="en">English</option><option value="fa" {{ 'selected' if lang == 'fa' }}>فارسی</option></select>
+      </label>
+      <p class="cp-form-error" data-automation-error role="alert" hidden></p>
+      <div class="row"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>{{ t('copilot.cancel') }}</button><button class="btn" value="save">{{ t('copilot.save') }}</button></div>
+    </form>
+  </dialog>
+  <dialog class="cp-dialog card" data-settings-dialog>
+    <form method="dialog" data-settings-form class="stack">
+      <h2>{{ t('copilot.settings') }}</h2>
+      <fieldset class="cp-fieldset">
+        <legend>{{ t('copilot.autonomy') }}</legend>
+        <label class="check"><input type="radio" name="autonomy" value="ask" {{ 'checked' if settings.autonomy == 'ask' }}> <span><strong>{{ t('copilot.autonomy_ask') }}</strong><br><span class="faint">{{ t('copilot.autonomy_ask_hint') }}</span></span></label>
+        <label class="check"><input type="radio" name="autonomy" value="trusted" {{ 'checked' if settings.autonomy == 'trusted' }}> <span><strong>{{ t('copilot.autonomy_trusted') }}</strong><br><span class="faint">{{ t('copilot.autonomy_trusted_hint') }}</span></span></label>
+      </fieldset>
+      <fieldset class="cp-fieldset">
+        <legend>{{ t('copilot.products') }}</legend>
+        {% for p in products %}<label class="check"><input type="checkbox" name="products" value="{{ p.id }}" {{ 'checked' if not settings.products or p.id in settings.products }}> {{ p.name }}</label>{% endfor %}
+      </fieldset>
+      <fieldset class="cp-fieldset">
+        <legend>{{ t('copilot.model') }}</legend>
+        {% for m in models %}<label class="check"><input type="radio" name="model" value="{{ m.id }}" {{ 'checked' if settings.model == m.id }}> <span><strong>{{ m.name }}</strong><br><span class="faint">{{ m.hint }}</span></span></label>{% endfor %}
+      </fieldset>
+      <fieldset class="cp-fieldset cp-rules-set">
+        <legend>{{ t('copilot.tool_rules') }}</legend>
+        <p class="faint">{{ t('copilot.tool_rules_hint') }}</p>
+        {% for p in products %}
+        <details class="cp-tools">
+          <summary><span class="cp-dot p-{{ p.id }}"></span>{{ p.name }}<span class="faint">{{ t('copilot.tools_count', count=p.tools) }}</span></summary>
+          <ul>
+            {% for name, cls in p.actions %}{% set full = p.id ~ '.' ~ name %}
+            <li><span class="cp-toolname ltr">{{ name }}</span><span class="cp-class {{ cls }}">{{ class_labels[cls] }}</span>
+              <select class="input sm" data-rule="{{ full }}" aria-label="{{ full }}">
+                <option value="default">{{ t('copilot.rule_default') }}</option>
+                {% if cls != 'critical' %}<option value="ask" {{ 'selected' if settings.tool_rules.get(full) == 'ask' }}>{{ t('copilot.rule_ask') }}</option>{% endif %}
+                <option value="off" {{ 'selected' if settings.tool_rules.get(full) == 'off' }}>{{ t('copilot.rule_off') }}</option>
+              </select>
+            </li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endfor %}
+      </fieldset>
+      <label class="field"><span>{{ t('copilot.max_steps') }}</span><input class="input" type="number" name="max_steps" min="1" max="15" value="{{ settings.max_steps }}"></label>
+      <label class="field"><span>{{ t('copilot.instructions') }}</span><textarea class="input" name="instructions" rows="3" maxlength="2000" placeholder="{{ t('copilot.instructions_hint') }}">{{ settings.instructions }}</textarea></label>
+      <div class="row"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>{{ t('copilot.cancel') }}</button><button class="btn" value="save" data-save-settings>{{ t('copilot.save') }}</button></div>
+    </form>
+  </dialog>
+  {% endif %}
+  {% endif %}
+</div>
+<script id="cp-i18n" type="application/json">{{ {
+  'thinking': t('copilot.thinking'), 'you': t('copilot.you'), 'copilot': t('copilot.title'),
+  'approve': t('copilot.approve'), 'reject': t('copilot.reject'), 'needs_approval': t('copilot.needs_approval'),
+  'approved': t('copilot.approved'), 'rejected': t('copilot.rejected'), 'needs_human': t('copilot.needs_human'),
+  'open_draft': t('copilot.open_draft'), 'arguments': t('copilot.arguments'), 'result': t('copilot.result'),
+  'failed': t('copilot.failed'), 'done': t('copilot.status_done'), 'error': t('copilot.step_error'),
+  'class_read': t('copilot.class_read'), 'class_write': t('copilot.class_write'),
+  'class_outward': t('copilot.class_outward'), 'class_critical': t('copilot.class_critical'),
+  'retried': t('copilot.retried'), 'saved': t('copilot.saved'),
+  'autonomy_ask': t('copilot.autonomy_ask'), 'autonomy_trusted': t('copilot.autonomy_trusted'),
+  'products': product_names, 'brief_updated': t('copilot.briefing_updated'),
+  'brief_sources': t('copilot.briefing_sources'), 'brief_failed': t('copilot.briefing_failed'),
+  'brief_ask': t('copilot.briefing_ask'), 'brief_cached': t('copilot.briefing_cached'),
+  'automation': t('copilot.automation_label'), 'automation_confirm': t('copilot.automation_confirm_delete'),
+  'handed_to': t('copilot.handed_to'), 'loaded_skill': t('copilot.loaded_skill'), 'loaded_tools': t('copilot.loaded_tools'), 'read_first': t('copilot.read_first'),
+  'agents': agent_names|default({}), 'skills': skill_names|default({})
+}|tojson }}</script>
+<script src="/static/copilot.js" defer></script>
+{% endblock %}
