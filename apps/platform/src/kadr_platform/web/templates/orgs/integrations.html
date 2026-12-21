@@ -1,0 +1,77 @@
+{% extends "orgs/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, status_badge %}
+{% block title %}{{ t('org.integrations') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('org.integrations') }}</h1><p class="section-sub">{{ t('integrations.lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('integrations.services') }}</h2><p>{{ t('integrations.services_lead') }}</p></div></div>
+  {% for cat in categories %}
+  <h3 class="card-heading">{{ t('integrations.category.' ~ cat) if t.has('integrations.category.' ~ cat) else cat }}</h3>
+  <div class="service-grid">
+  {% for s in services if s.category == cat %}
+    {% set mine = linked.get(s.id, []) %}
+    {% set label = s.name_fa if lang == 'fa' else s.name %}
+    <div class="service" id="service-{{ s.id }}">
+      <div class="row spread"><strong>{{ label }}</strong>{% if mine %}{{ status_badge(mine[0].status, t) }}{% endif %}</div>
+      <p class="faint">{{ t('integrations.summary.' ~ s.id) if t.has('integrations.summary.' ~ s.id) else s.summary }}</p>
+      {% for c in mine %}
+      <div class="faint ltr">{{ c.display_name }}{% if c.last_error %} · {{ c.last_error }}{% endif %}</div>
+      {% if manager %}
+      <div class="row">
+        <form method="post" action="/orgs/{{ org.id }}/integrations/services/{{ c.id }}/check">{{ csrf_field(csrf) }}<button class="btn sm secondary" type="submit">{{ t('integrations.check') }}</button></form>
+        {% if s.auth == 'oauth2' %}<form method="post" action="/orgs/{{ org.id }}/integrations/services/{{ c.id }}/reauthorize">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('integrations.signin_again') }}</button></form>{% endif %}
+        <form method="post" action="/orgs/{{ org.id }}/integrations/services/{{ c.id }}/remove" data-confirm="{{ t('integrations.remove_service_confirm', name=label) }}">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('common.remove') }}</button></form>
+      </div>
+      {% endif %}
+      {% endfor %}
+      {% if manager and not mine %}
+      {% set app = s.auth == 'oauth2' and s.app_configured %}
+      <details class="service-connect">
+        <summary class="btn sm secondary">{{ t('integrations.connect_service') }}</summary>
+        <form method="post" action="/orgs/{{ org.id }}/integrations/services/{{ s.id }}" class="stack">
+          {{ csrf_field(csrf) }}
+          {% for f in s.fields if not (app and f.name in ('client_id', 'client_secret')) %}
+          <div class="field"><label for="{{ s.id }}-{{ f.name }}">{{ t('integrations.field.' ~ f.name) if t.has('integrations.field.' ~ f.name) else f.label }}</label>
+            <input class="input" id="{{ s.id }}-{{ f.name }}" name="{{ f.name }}" dir="ltr" autocomplete="off" type="{{ 'password' if f.secret else 'text' }}"{{ ' required' if f.required }}>
+            {% if f.help %}<span class="hint">{{ f.help }}</span>{% endif %}</div>
+          {% endfor %}
+          {% if s.auth == 'oauth2' %}<p class="hint">{{ t('integrations.oauth_hint', name=label) }}</p>{% endif %}
+          <button class="btn sm" type="submit">{{ t('integrations.signin_with', name=label) if s.auth == 'oauth2' else t('integrations.verify_connect') }}</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('integrations.channels') }}</h2><p>{{ t('integrations.channels_lead') }}</p></div></div>
+  {% if connections %}
+  <div class="table-wrap"><table class="table"><tbody>
+  {% for c in connections %}
+    <tr><td><strong>{{ c.display_name }}</strong><div class="faint ltr">{{ '@' ~ c.config.username if c.config.username else c.config.chat_id }} · {{ t('integrations.via_bot', bot=c.config.bot_username) }}</div></td><td><span class="badge">{{ providers[c.provider]['label_fa'] if lang == 'fa' else providers[c.provider]['label_en'] }}</span></td><td>{{ status_badge(c.status, t) }}{% if c.last_error %}<div class="faint">{{ c.last_error }}</div>{% endif %}</td>
+    <td>{% if manager %}<form method="post" action="/orgs/{{ org.id }}/integrations/{{ c.id }}/remove" data-confirm="{{ t('integrations.remove_confirm') }}">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('common.remove') }}</button></form>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">{{ t('integrations.none') }}</p>{% endif %}
+</div>
+{% if manager %}
+<form class="card" method="post" action="/orgs/{{ org.id }}/integrations">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('integrations.connect') }}</h2><p>{{ t('integrations.connect_lead') }}</p></div></div>
+  <ol class="muted"><li>{{ t('integrations.step_1') }}</li><li>{{ t('integrations.step_2') }}</li><li>{{ t('integrations.step_3') }}</li></ol>
+  <div class="grid-2">
+    <div class="field"><label for="provider">{{ t('integrations.provider') }}</label><select class="input" id="provider" name="provider">{% for key, p in providers.items() %}<option value="{{ key }}">{{ p['label_fa'] if lang == 'fa' else p['label_en'] }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="channel">{{ t('integrations.channel') }}</label><input class="input" id="channel" name="channel" dir="ltr" placeholder="@my_jobs_channel" required></div>
+    <div class="field"><label for="bot_token">{{ t('integrations.token') }}</label><input class="input" id="bot_token" name="bot_token" dir="ltr" autocomplete="off" required><span class="hint">{{ t('integrations.token_hint') }}</span></div>
+    <div class="field"><label>&nbsp;</label><button class="btn" type="submit">{{ t('integrations.verify_connect') }}</button></div>
+  </div>
+</form>
+{% endif %}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('integrations.webhooks') }}</h2><p>{{ t('integrations.webhooks_lead') }}</p></div></div>
+  {% if hooks %}<ul>{% for h in hooks %}<li class="ltr">{{ h.url }} — {{ h.events|join(', ') }} {{ status_badge(h.status, t) }}</li>{% endfor %}</ul>{% else %}<p class="muted">{{ t('integrations.no_webhooks') }}</p>{% endif %}
+</div>
+{% endblock %}
