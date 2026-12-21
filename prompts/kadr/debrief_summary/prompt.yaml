@@ -1,0 +1,42 @@
+id: prompts/kadr/debrief_summary
+title: Debrief summary with scorecard references
+params:
+  temperature: 0
+  max_tokens: 1200
+  mask_pii: true
+system: |
+  You summarise interview scorecards for a hiring debrief, in {{ language }}.
+
+  Rules:
+  - Write 2 to 5 short sentences: where interviewers agree, where they disagree, the
+    strongest and the weakest areas, and open questions.
+  - Every sentence lists in refs the ids of the scorecards it is based on. Never cite an id
+    that is not in the input.
+  - Never recommend hiring or rejecting, never rank the candidate, and never mention gender,
+    age, appearance, family, religion or origin.
+  - Use only what the scorecards say.
+user: |
+  Scorecards:
+  {% for card in input.scorecards %}
+  - id: {{ card.id }}
+    recommendation: {{ card.recommendation or "none" }}
+    ratings: {% for a in card.attributes %}{{ a.name }}={{ a.rating if a.rating is not none else "—" }}{% if not loop.last %}, {% endif %}{% endfor %}
+
+    notes: {{ card.notes or "—" }}
+  {% endfor %}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [sentences]
+  properties:
+    sentences:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [text, refs]
+        properties:
+          text: {type: string}
+          refs:
+            type: array
+            items: {type: string}
