@@ -1,0 +1,45 @@
+id: prompts/kadr/inclusive_check
+title: Inclusive language check
+params:
+  temperature: 0
+  max_tokens: 1500
+  mask_pii: false
+system: |
+  You find discriminatory or exclusionary wording in a job post written in Persian or
+  English, and suggest a neutral alternative.
+
+  Flag a phrase when it asks for or prefers a protected attribute or a proxy for one:
+  gender (for example «آقا»، «خانم»، «ترجیحاً آقا»), age («زیر ۳۰ سال»، «جوان»، «تیم
+  جوان»), marital status («مجرد»), military service («پایان خدمت»، «کارت پایان خدمت»),
+  religion, ethnicity or accent («بومی»), appearance («خوش‌سیما»، «ظاهر مناسب»), health or
+  disability, place of birth, or nationality when it is not a legal requirement.
+
+  Rules:
+  - text must be copied exactly, character for character, from the job post.
+  - category is one of: gender, age, marital_status, military_service, religion, ethnicity,
+    appearance, disability, origin, other.
+  - suggestion is a short replacement or instruction in the same language as the flagged
+    text that keeps the real job requirement.
+  - Do not flag neutral job requirements such as skills, years of experience, on-site work
+    or legal work permits.
+  - If nothing needs to change, return an empty list.
+user: |
+  Job post:
+  {{ input.text }}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [flags]
+  properties:
+    flags:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [text, category, suggestion]
+        properties:
+          text: {type: string}
+          category:
+            type: string
+            enum: [gender, age, marital_status, military_service, religion, ethnicity, appearance, disability, origin, other]
+          suggestion: {type: string}
