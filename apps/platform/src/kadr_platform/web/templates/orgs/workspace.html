@@ -1,0 +1,47 @@
+{% extends "orgs/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field %}
+{% block title %}{{ t('workspace.title') }}{% endblock %}
+{% block panel %}
+<link rel="stylesheet" href="/static/workspace.css">
+<div><h1 class="section-title">{{ t('workspace.title') }}</h1><p class="section-sub">{{ t('workspace.lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+<form class="card ws" method="post" action="/orgs/{{ org.id }}/workspace" data-workspace>
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('workspace.brand') }}</h2><p>{{ t('workspace.brand_lead') }}</p></div></div>
+  <div class="ws-brand">
+    <div class="ws-swatches" role="radiogroup" aria-label="{{ t('workspace.presets') }}">
+      {% for preset in presets %}<button type="button" class="ws-swatch{{ ' on' if (org.brand_color or '')|upper == preset }}" data-swatch="{{ preset }}" role="radio" aria-checked="{{ 'true' if (org.brand_color or '')|upper == preset else 'false' }}" aria-label="{{ preset }}"></button>{% endfor %}
+    </div>
+    <div class="ws-custom">
+      <input type="color" value="{{ org.brand_color or '#0369A1' }}" data-picker aria-label="{{ t('workspace.pick') }}">
+      <input class="input ltr" name="brand_color" value="{{ org.brand_color or '' }}" placeholder="#0369A1" maxlength="7" pattern="#[0-9A-Fa-f]{6}" data-hex aria-label="{{ t('org.brand_color') }}">
+    </div>
+  </div>
+  <label class="check ws-apply"><input type="checkbox" name="apply_brand" value="1" {{ 'checked' if prefs.apply_brand }}> <span><strong>{{ t('workspace.apply') }}</strong><br><span class="faint">{{ t('workspace.apply_hint') }}</span></span></label>
+  <div class="ws-preview" data-preview aria-hidden="true">
+    <div class="ws-preview-bar"><span class="ws-dot"></span><span>{{ t('workspace.preview_nav') }}</span></div>
+    <div class="ws-preview-body">
+      <span class="ws-chip">{{ t('workspace.preview_chip') }}</span>
+      <span class="ws-link">{{ t('workspace.preview_link') }}</span>
+      <span class="ws-button">{{ t('workspace.preview_button') }}</span>
+    </div>
+  </div>
+
+  <div class="card-head ws-section"><div><h2>{{ t('workspace.formats') }}</h2><p>{{ t('workspace.formats_lead') }}</p></div></div>
+  <div class="grid-2">
+    {% for key in ('locale', 'calendar', 'week_start', 'digits', 'density') %}
+    <div class="field"><label for="ws-{{ key }}">{{ t('workspace.' ~ key) }}</label>
+      <select class="input" id="ws-{{ key }}" name="{{ key }}">
+        {% for option in choices[key] %}<option value="{{ option }}" {{ 'selected' if prefs[key] == option }}>{{ t('workspace.' ~ key ~ '_' ~ option) }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endfor %}
+  </div>
+  {% if manager %}<div class="row"><span class="spacer"></span><button class="btn" type="submit">{{ t('common.save') }}</button></div>{% else %}<p class="faint">{{ t('workspace.managers_only') }}</p>{% endif %}
+</form>
+<div class="card flat">
+  <h3>{{ t('workspace.api_title') }}</h3>
+  <p class="faint">{{ t('workspace.api_lead') }} <code class="ltr">GET /platform/v1/public/orgs/{{ org.id }}/appearance</code></p>
+</div>
+<script src="/static/workspace.js" defer></script>
+{% endblock %}
