@@ -1,0 +1,2 @@
+{"id": "en-mix", "locale": "en", "input": {"sentence": "We want to keep the notice period in days, whether they can work shifts, and English level as basic, good or fluent. Also their age."}, "expect": ["number", "yes_no", "choice"]}
+{"id": "fa-mix", "locale": "fa", "input": {"sentence": "حقوق درخواستی، تاریخ شروع توافق‌شده و اینکه حاضر است به کرج بیاید"}, "expect": ["number", "date", "yes_no"]}
