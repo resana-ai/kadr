@@ -1,0 +1,8 @@
+{"id": "en-review", "locale": "en", "input": {"first_name": "Leila", "job_title": "Support Specialist", "company": "Alibaba Travel", "stage": "application review", "tone": "warm"}}
+{"id": "en-interview", "locale": "en", "input": {"first_name": "Omid", "job_title": "Senior Backend Engineer", "company": "DigiNow", "stage": "technical interview", "tone": "formal"}}
+{"id": "en-final", "locale": "en", "input": {"first_name": "Sara", "job_title": "Product Designer", "company": "Cafe Bazaar", "stage": "final interview", "tone": "brief"}}
+{"id": "en-noname", "locale": "en", "input": {"first_name": "", "job_title": "Data Analyst", "company": "Pasargad Bank", "stage": null, "tone": "warm"}}
+{"id": "fa-review", "locale": "fa", "input": {"first_name": "مهدی", "job_title": "تحلیلگر داده", "company": "بانک پاسارگاد", "stage": "بررسی رزومه", "tone": "warm"}}
+{"id": "fa-interview", "locale": "fa", "input": {"first_name": "زهرا", "job_title": "کارشناس فروش سازمانی", "company": "همکاران سیستم", "stage": "مصاحبه‌ی فنی", "tone": "formal"}}
+{"id": "fa-final", "locale": "fa", "input": {"first_name": "سینا", "job_title": "برنامه‌نویس فرانت‌اند", "company": "اسنپ‌فود", "stage": "مصاحبه‌ی نهایی", "tone": "brief"}}
+{"id": "fa-test", "locale": "fa", "input": {"first_name": "الهام", "job_title": "کارشناس منابع انسانی", "company": "دیجی‌پی", "stage": "آزمون مهارت", "tone": "warm"}}
