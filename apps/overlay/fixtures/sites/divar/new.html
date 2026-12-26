@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ثبت آگهی</title>
+<link rel="stylesheet" href="/fixture.css">
+</head>
+<body>
+<header class="bar"><strong>Divar</strong><span class="fixture">صفحه‌ی آزمایشی Resana، سایت واقعی نیست</span></header>
+<main id="app">
+<div class="steps"><span id="s1" class="on">۱. دسته‌بندی</span><span id="s2">۲. مشخصات آگهی</span><span id="s3">۳. تأیید</span></div>
+<section id="step1">
+  <h1>ثبت آگهی</h1>
+  <p class="muted">دسته‌ی آگهی را انتخاب کنید</p>
+  <div class="actions" style="flex-wrap:wrap">
+    <button type="button" data-cat="estate">املاک</button>
+    <button type="button" data-cat="vehicles">وسایل نقلیه</button>
+    <button type="button" data-cat="jobs">استخدام و کاریابی</button>
+    <button type="button" data-cat="services">خدمات</button>
+  </div>
+</section>
+<section id="step2" hidden>
+  <h1>مشخصات آگهی استخدام</h1>
+  <div id="errors"></div>
+  <div class="field"><label for="dtitle">عنوان آگهی</label><input id="dtitle" maxlength="60"></div>
+  <div class="field"><label for="dcity">شهر</label>
+    <select id="dcity"><option value="">انتخاب شهر</option><option>تهران</option><option>مشهد</option><option>اصفهان</option><option>شیراز</option><option>کرج</option></select></div>
+  <div class="field"><label for="dtype">نوع قرارداد</label>
+    <select id="dtype"><option value="">انتخاب</option><option value="full">تمام‌وقت</option><option value="part">پاره‌وقت</option><option value="project">پروژه‌ای</option></select></div>
+  <div class="field"><label><input type="checkbox" id="dremote" style="width:auto"> امکان دورکاری</label></div>
+  <div class="field"><label for="dsalary">حقوق (تومان)</label><input id="dsalary" inputmode="numeric" placeholder="توافقی"></div>
+  <div class="field"><label for="ddesc">توضیحات آگهی</label><textarea id="ddesc" maxlength="1000"></textarea><span class="muted">حداکثر ۱۰۰۰ نویسه</span></div>
+  <div class="actions"><button type="button" class="primary" id="next">ادامه</button></div>
+</section>
+<section id="step3" hidden>
+  <h1>تأیید و ثبت آگهی</h1>
+  <div class="card" id="preview"></div>
+  <div class="actions"><button type="button" class="primary" id="publish">ثبت آگهی</button><button type="button" id="back">بازگشت</button></div>
+</section>
+</main>
+<script>
+(function () {
+  function show(step) {
+    [1, 2, 3].forEach(function (n) {
+      document.getElementById("step" + n).hidden = n !== step;
+      document.getElementById("s" + n).className = n === step ? "on" : "";
+    });
+  }
+  var draft = {};
+  document.querySelectorAll("[data-cat]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      draft.category = button.getAttribute("data-cat");
+      if (draft.category === "jobs") show(2);
+    });
+  });
+  document.getElementById("next").addEventListener("click", function () {
+    draft.title = document.getElementById("dtitle").value.trim();
+    draft.city = document.getElementById("dcity").value;
+    draft.contract = document.getElementById("dtype").value;
+    draft.remote = document.getElementById("dremote").checked;
+    draft.salary = document.getElementById("dsalary").value;
+    draft.description = document.getElementById("ddesc").value.trim();
+    var errors = document.getElementById("errors");
+    if (!draft.title || !draft.city || draft.description.length < 20) {
+      errors.innerHTML = '<div class="alert" role="alert">خطا: عنوان، شهر و توضیحات (حداقل ۲۰ نویسه) را وارد کنید.</div>';
+      return;
+    }
+    errors.innerHTML = "";
+    var preview = document.getElementById("preview");
+    preview.textContent = draft.title + " · " + draft.city;
+    show(3);
+  });
+  document.getElementById("back").addEventListener("click", function () { show(2); });
+  document.getElementById("publish").addEventListener("click", function () {
+    fetch("/api/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) })
+      .then(function (res) { return res.json(); })
+      .then(function (post) { location.href = "/v/" + post.id; });
+  });
+})();
+</script>
+</body>
+</html>
