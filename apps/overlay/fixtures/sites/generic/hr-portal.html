@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ثبت اطلاعات کارمند جدید</title>
+<link rel="stylesheet" href="/fixture.css">
+</head>
+<body>
+<header class="bar"><strong>سامانه‌ی منابع انسانی</strong><span class="fixture">صفحه‌ی آزمایشی Resana، سایت واقعی نیست</span></header>
+<main>
+<h1>ثبت اطلاعات کارمند جدید</h1>
+<form method="post" action="/hr/employees" id="employee">
+  <div class="row"><label for="fn">نام</label><input id="fn" name="first_name"></div>
+  <div class="row"><label for="ln">نام خانوادگی</label><input id="ln" name="last_name"></div>
+  <div class="row"><label for="nid">کد ملی</label><input id="nid" name="nid" maxlength="10" inputmode="numeric"></div>
+  <div class="row"><label for="bd">تاریخ تولد</label><input id="bd" name="birth" placeholder="۱۳۷۰/۰۱/۰۱"></div>
+  <div class="row"><label for="mob">تلفن همراه</label><input id="mob" name="cell"></div>
+  <div class="row"><label for="em">پست الکترونیک</label><input id="em" name="mail" type="email"></div>
+  <div class="row"><label for="sheba">شماره شبا</label><input id="sheba" name="sheba" dir="ltr"></div>
+  <div class="row"><label for="pc">کد پستی</label><input id="pc" name="zip"></div>
+  <div class="row"><label for="adr">نشانی محل سکونت</label><textarea id="adr" name="addr" rows="3"></textarea></div>
+  <div class="row"><label for="pos">سمت</label><input id="pos" name="position"></div>
+  <div class="row"><label for="sd">تاریخ شروع به کار</label><input id="sd" name="start"></div>
+  <div class="actions"><button type="submit" class="primary">ثبت</button></div>
+</form>
+</main>
+</body>
+</html>
