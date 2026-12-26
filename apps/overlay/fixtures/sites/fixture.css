@@ -1,0 +1,32 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif; background: #f4f5f7; color: #1c2230; line-height: 1.7; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px; background: #1c2230; color: #fff; }
+.bar .fixture { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: #ffd666; color: #1c2230; }
+main { max-width: 760px; margin: 24px auto; padding: 24px; background: #fff; border: 1px solid #e3e6ec; border-radius: 12px; }
+h1 { margin: 0 0 16px; font-size: 22px; }
+.row, .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+label, .lbl { font-size: 14px; font-weight: 600; }
+.req { color: #d4380d; }
+input, select, textarea, .editor, .dropdown { width: 100%; padding: 10px 12px; border: 1px solid #c9ced8; border-radius: 8px; font: inherit; background: #fff; }
+textarea, .editor { min-height: 160px; }
+.editor:empty::before { content: attr(data-placeholder); color: #8a93a5; }
+.actions { display: flex; gap: 12px; margin-top: 8px; }
+button, .btn { padding: 10px 18px; border: 1px solid #c9ced8; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; text-decoration: none; color: inherit; }
+button.primary { background: #2f54eb; border-color: #2f54eb; color: #fff; }
+.radios { display: flex; gap: 16px; flex-wrap: wrap; }
+.radios label { font-weight: 400; display: inline-flex; align-items: center; gap: 6px; }
+.radios input { width: auto; }
+.listbox { margin: 4px 0 0; padding: 4px; list-style: none; border: 1px solid #c9ced8; border-radius: 8px; background: #fff; max-height: 200px; overflow: auto; }
+.listbox li { padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.listbox li:hover { background: #eef2ff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border: 1px solid #c9ced8; border-radius: 8px; }
+.chips input { flex: 1; min-width: 120px; border: 0; padding: 4px; }
+.chip { padding: 2px 10px; border-radius: 999px; background: #eef2ff; font-size: 13px; }
+.toast { position: fixed; bottom: 24px; inset-inline-start: 24px; padding: 12px 18px; border-radius: 8px; background: #135200; color: #fff; }
+.alert { padding: 10px 14px; border-radius: 8px; background: #fff1f0; border: 1px solid #ffa39e; margin-bottom: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px; border-bottom: 1px solid #e3e6ec; text-align: start; font-size: 14px; }
+.card { padding: 14px; border: 1px solid #e3e6ec; border-radius: 10px; margin-bottom: 12px; }
+.muted { color: #6b7385; font-size: 13px; }
+.steps { display: flex; gap: 8px; margin-bottom: 16px; font-size: 13px; color: #6b7385; }
+.steps .on { color: #2f54eb; font-weight: 700; }
