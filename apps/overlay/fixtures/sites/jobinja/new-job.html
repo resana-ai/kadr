@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ثبت آگهی استخدام جدید</title>
+<link rel="stylesheet" href="/fixture.css">
+</head>
+<body>
+<header class="bar"><strong>Jobinja · پنل کارفرما</strong><span class="fixture">صفحه‌ی آزمایشی Resana، سایت واقعی نیست</span></header>
+<main>
+<h1>ثبت آگهی استخدام جدید</h1>
+{{ALERT}}
+<form method="post" action="/manage/jobs" id="job-form">
+  <div class="row"><label for="jtitle">عنوان شغلی <span class="req">*</span></label><input id="jtitle" name="job[title]" required maxlength="100"></div>
+  <div class="row"><label for="jcat">دسته‌بندی شغلی <span class="req">*</span></label>
+    <select id="jcat" name="job[category]" required>
+      <option value="">انتخاب کنید</option>
+      <option value="1">وب، برنامه‌نویسی و نرم‌افزار</option>
+      <option value="2">فروش و بازاریابی</option>
+      <option value="3">مالی و حسابداری</option>
+      <option value="4">منابع انسانی و آموزش</option>
+      <option value="5">پشتیبانی و امور مشتریان</option>
+    </select></div>
+  <div class="row"><label for="jcity">استان</label>
+    <select id="jcity" name="job[province]">
+      <option value="">انتخاب کنید</option>
+      <option value="thr">تهران</option>
+      <option value="esf">اصفهان</option>
+      <option value="khr">خراسان رضوی</option>
+      <option value="frs">فارس</option>
+    </select></div>
+  <div class="row"><label for="jtype">نوع همکاری <span class="req">*</span></label>
+    <select id="jtype" name="job[type]" required>
+      <option value="">انتخاب کنید</option>
+      <option value="full">تمام وقت</option>
+      <option value="part">پاره وقت</option>
+      <option value="remote">دورکاری</option>
+      <option value="intern">کارآموزی</option>
+    </select></div>
+  <div class="row"><label for="jexp">حداقل سابقه کار</label>
+    <select id="jexp" name="job[experience]">
+      <option value="">مهم نیست</option>
+      <option value="1">کمتر از سه سال</option>
+      <option value="2">سه تا شش سال</option>
+      <option value="3">بیش از شش سال</option>
+    </select></div>
+  <div class="row"><label for="jsal">حقوق (میلیون تومان)</label><input id="jsal" name="job[salary]" inputmode="numeric"></div>
+  <div class="row"><label for="jdesc">شرح موقعیت شغلی <span class="req">*</span></label><textarea id="jdesc" name="job[description]" rows="10" required></textarea></div>
+  <div class="row"><label for="jskills">مهارت‌های مورد نیاز</label><input id="jskills" name="job[skills]" placeholder="با ویرگول جدا کنید"></div>
+  <div class="row"><label for="jlink">لینک ارسال رزومه</label><input id="jlink" name="job[apply_url]" type="url" dir="ltr"></div>
+  <div class="actions"><button type="submit" class="primary">انتشار آگهی</button><a href="/manage/jobs" class="btn">انصراف</a></div>
+</form>
+</main>
+</body>
+</html>
