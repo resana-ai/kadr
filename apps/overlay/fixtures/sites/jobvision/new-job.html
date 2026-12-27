@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ایجاد آگهی جدید</title>
+<link rel="stylesheet" href="/fixture.css">
+</head>
+<body>
+<header class="bar"><strong>JobVision · کارفرمایان</strong><span class="fixture">صفحه‌ی آزمایشی Resana، سایت واقعی نیست</span></header>
+<main id="app">
+<h1>ایجاد آگهی جدید</h1>
+<div id="errors"></div>
+<div class="field"><div class="lbl">عنوان آگهی <span class="req">*</span></div><input data-field="title" autocomplete="off"></div>
+<div class="field"><div class="lbl" id="cat-lbl">گروه شغلی <span class="req">*</span></div>
+  <button type="button" class="dropdown" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cat-lbl" aria-controls="cat-list" data-field="category" data-placeholder="انتخاب کنید">انتخاب کنید</button>
+  <ul class="listbox" id="cat-list" role="listbox" hidden>
+    <li role="option" data-value="it">توسعه نرم‌افزار و برنامه‌نویسی</li>
+    <li role="option" data-value="sales">فروش و توسعه بازار</li>
+    <li role="option" data-value="finance">مالی و حسابداری</li>
+    <li role="option" data-value="hr">منابع انسانی</li>
+    <li role="option" data-value="support">پشتیبانی مشتریان</li>
+  </ul></div>
+<div class="field"><div class="lbl" id="city-lbl">شهر <span class="req">*</span></div>
+  <input role="combobox" aria-autocomplete="list" aria-labelledby="city-lbl" aria-controls="city-list" data-field="city" autocomplete="off" placeholder="جستجوی شهر">
+  <ul class="listbox" id="city-list" role="listbox" hidden></ul></div>
+<div class="field"><div class="lbl" id="type-lbl">نوع قرارداد <span class="req">*</span></div>
+  <div class="radios" role="radiogroup" aria-labelledby="type-lbl">
+    <label><input type="radio" name="contract" value="FULL"> تمام‌وقت</label>
+    <label><input type="radio" name="contract" value="PART"> پاره‌وقت</label>
+    <label><input type="radio" name="contract" value="PROJECT"> پروژه‌ای</label>
+    <label><input type="radio" name="contract" value="INTERN"> کارآموزی</label>
+  </div></div>
+<div class="field"><div class="lbl" id="work-lbl">نحوه همکاری</div>
+  <div class="radios" role="radiogroup" aria-labelledby="work-lbl">
+    <label><input type="radio" name="workplace" value="ONSITE"> حضوری</label>
+    <label><input type="radio" name="workplace" value="HYBRID"> هیبرید</label>
+    <label><input type="radio" name="workplace" value="REMOTE"> دورکاری</label>
+  </div></div>
+<div class="field"><div class="lbl">حداقل حقوق (تومان)</div><input data-field="salary_min" inputmode="numeric"></div>
+<div class="field"><div class="lbl">حداکثر حقوق (تومان)</div><input data-field="salary_max" inputmode="numeric"></div>
+<div class="field"><div class="lbl" id="desc-lbl">شرح شغل و وظایف <span class="req">*</span></div>
+  <div class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="desc-lbl" data-field="description" data-placeholder="وظایف و مسئولیت‌ها را بنویسید"></div></div>
+<div class="field"><div class="lbl">نحوه ارسال رزومه (لینک)</div><input data-field="apply_url" dir="ltr"></div>
+<div class="actions"><button type="button" class="primary" id="publish">ثبت و انتشار آگهی</button></div>
+</main>
+<script>
+(function () {
+  var state = { title: "", category: "", city: "", salary_min: "", salary_max: "", apply_url: "" };
+  var cities = ["تهران", "اصفهان", "مشهد", "شیراز", "تبریز", "کرج", "قم", "اهواز"];
+  document.querySelectorAll("input[data-field]").forEach(function (input) {
+    var field = input.getAttribute("data-field");
+    input.addEventListener("input", function () {
+      state[field] = input.value;
+      if (field === "city") showCities(input.value);
+    });
+    input.addEventListener("blur", function () {
+      if (input.value !== state[field]) input.value = state[field];
+    });
+  });
+  var catButton = document.querySelector("[data-field=category]");
+  var catList = document.getElementById("cat-list");
+  catButton.addEventListener("click", function () {
+    catList.hidden = !catList.hidden;
+    catButton.setAttribute("aria-expanded", String(!catList.hidden));
+  });
+  catList.addEventListener("click", function (event) {
+    var option = event.target.closest("[role=option]");
+    if (!option) return;
+    state.category = option.getAttribute("data-value");
+    catButton.textContent = option.textContent;
+    catList.hidden = true;
+    catButton.setAttribute("aria-expanded", "false");
+  });
+  var cityInput = document.querySelector("[data-field=city]");
+  var cityList = document.getElementById("city-list");
+  function showCities(query) {
+    cityList.innerHTML = "";
+    cities.filter(function (city) { return !query || city.indexOf(query) !== -1; }).forEach(function (city) {
+      var item = document.createElement("li");
+      item.setAttribute("role", "option");
+      item.textContent = city;
+      cityList.appendChild(item);
+    });
+    cityList.hidden = cityList.children.length === 0;
+  }
+  cityInput.addEventListener("focus", function () { showCities(cityInput.value); });
+  cityInput.addEventListener("click", function () { showCities(cityInput.value); });
+  cityList.addEventListener("mousedown", function (event) { event.preventDefault(); });
+  cityList.addEventListener("click", function (event) {
+    var option = event.target.closest("[role=option]");
+    if (!option) return;
+    state.city = option.textContent;
+    cityInput.value = option.textContent;
+    cityList.hidden = true;
+  });
+  document.getElementById("publish").addEventListener("click", function () {
+    var contract = document.querySelector("input[name=contract]:checked");
+    var workplace = document.querySelector("input[name=workplace]:checked");
+    var editor = document.querySelector("[data-field=description]");
+    var body = {
+      title: state.title, category: state.category, city: state.city,
+      contract: contract ? contract.value : "", workplace: workplace ? workplace.value : "",
+      salary_min: state.salary_min, salary_max: state.salary_max,
+      description_html: editor.innerHTML, description: editor.innerText || editor.textContent, apply_url: state.apply_url
+    };
+    var missing = [];
+    if (!body.title) missing.push("عنوان آگهی");
+    if (!body.category) missing.push("گروه شغلی");
+    if (!body.city || cities.indexOf(body.city) === -1) missing.push("شهر");
+    if (!body.contract) missing.push("نوع قرارداد");
+    if (!body.description.trim()) missing.push("شرح شغل");
+    var errors = document.getElementById("errors");
+    if (missing.length) {
+      errors.innerHTML = '<div class="alert" role="alert">خطا: این موارد را وارد کنید: ' + missing.join("، ") + "</div>";
+      return;
+    }
+    errors.innerHTML = "";
+    fetch("/api/employer/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (res) { return res.json(); })
+      .then(function (job) {
+        history.pushState({}, "", "/employer/jobs/" + job.id);
+        document.getElementById("app").innerHTML =
+          "<h1>" + job.title.replace(/</g, "&lt;") + '</h1><p class="muted">شناسه‌ی آگهی: ' + job.id + '</p><a class="btn" href="/jobs/' + job.id + '">مشاهده‌ی آگهی</a>';
+        var toast = document.createElement("div");
+        toast.className = "toast";
+        toast.setAttribute("role", "status");
+        toast.textContent = "آگهی شما با موفقیت ثبت شد و پس از بررسی منتشر می‌شود.";
+        document.body.appendChild(toast);
+      });
+  });
+})();
+</script>
+</body>
+</html>
