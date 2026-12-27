@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Post a job</title>
+<link rel="stylesheet" href="/fixture.css">
+</head>
+<body>
+<header class="bar"><strong>Quera · Magnet for companies</strong><span class="fixture">Resana test fixture, not the real site</span></header>
+<main>
+<h1>Post a job</h1>
+<div id="errors"></div>
+<form id="post" novalidate>
+  <div class="field"><input name="position" placeholder="Job title" required></div>
+  <div class="field"><div class="editor ProseMirror" contenteditable="true" data-placeholder="Job description"></div></div>
+  <div class="field"><input name="town" placeholder="City"></div>
+  <div class="field"><select name="cooperation" aria-label="Employment type" required>
+      <option value="">Employment type</option>
+      <option value="ft">Full-time</option>
+      <option value="pt">Part-time</option>
+      <option value="ct">Contract</option>
+      <option value="in">Internship</option>
+    </select></div>
+  <fieldset class="field"><legend>Workplace type</legend>
+    <div class="radios">
+      <label><input type="radio" name="wp" value="onsite"> On-site</label>
+      <label><input type="radio" name="wp" value="hybrid"> Hybrid</label>
+      <label><input type="radio" name="wp" value="remote"> Remote</label>
+    </div></fieldset>
+  <fieldset class="field"><legend>Experience level</legend>
+    <div class="radios">
+      <label><input type="radio" name="lvl" value="intern"> Intern</label>
+      <label><input type="radio" name="lvl" value="junior"> Junior</label>
+      <label><input type="radio" name="lvl" value="mid"> Mid-level</label>
+      <label><input type="radio" name="lvl" value="senior"> Senior</label>
+      <label><input type="radio" name="lvl" value="lead"> Lead</label>
+    </div></fieldset>
+  <div class="field"><label for="smin">Minimum salary (Toman)</label><input id="smin" name="smin" type="number"></div>
+  <div class="field"><label for="smax">Maximum salary (Toman)</label><input id="smax" name="smax" type="number"></div>
+  <div class="field"><label for="tag-input">Skills</label>
+    <div class="chips" id="chips"><input id="tag-input" placeholder="Type a skill and press Enter"></div></div>
+  <div class="field"><label for="link">Application link</label><input id="link" name="link" type="url"></div>
+  <div class="actions"><button type="submit" class="primary">Publish</button></div>
+</form>
+</main>
+<script>
+(function () {
+  var tags = [];
+  var chips = document.getElementById("chips");
+  var input = document.getElementById("tag-input");
+  input.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    var value = input.value.trim();
+    if (!value) return;
+    tags.push(value);
+    var chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = value;
+    chips.insertBefore(chip, input);
+    input.value = "";
+  });
+  document.getElementById("post").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var form = event.target;
+    var editor = form.querySelector(".editor");
+    var wp = form.querySelector("input[name=wp]:checked");
+    var lvl = form.querySelector("input[name=lvl]:checked");
+    var body = {
+      title: form.position.value, description: editor.innerText || editor.textContent, description_html: editor.innerHTML,
+      city: form.town.value, cooperation: form.cooperation.value, workplace: wp ? wp.value : "", level: lvl ? lvl.value : "",
+      salary_min: form.smin.value, salary_max: form.smax.value, skills: tags, apply_url: form.link.value
+    };
+    var errors = document.getElementById("errors");
+    if (!body.title || !body.description.trim() || !body.cooperation) {
+      errors.innerHTML = '<div class="alert" role="alert">Error: title, description and employment type are required.</div>';
+      return;
+    }
+    fetch("/magnet/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (res) { return res.json(); })
+      .then(function (job) { location.href = "/magnet/jobs/" + job.id + "?created=1"; });
+  });
+})();
+</script>
+</body>
+</html>
