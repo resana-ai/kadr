@@ -1,0 +1,18 @@
+{{- range $name, $c := .Values.components }}
+{{- if and $c.enabled $c.pdb }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "kadr.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "kadr.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  minAvailable: {{ $c.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "kadr.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $name }}
+{{- end }}
+{{- end }}

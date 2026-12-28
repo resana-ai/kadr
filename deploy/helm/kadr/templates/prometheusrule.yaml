@@ -1,0 +1,101 @@
+{{- if .Values.alerts.enabled }}
+{{- $runbook := .Values.alerts.runbookBaseUrl }}
+{{- $ns := .Release.Namespace }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "kadr.fullname" . }}
+  labels:
+    {{- include "kadr.labels" . | nindent 4 }}
+    {{- with .Values.alerts.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: kadr.slo
+      rules:
+        - alert: KadrApiErrorBudgetBurn
+          expr: |
+            (
+              sum(rate(kadr_http_requests_total{namespace="{{ $ns }}",status=~"5.."}[5m]))
+              / sum(rate(kadr_http_requests_total{namespace="{{ $ns }}"}[5m]))
+            ) > (14.4 * 0.001)
+            and
+            (
+              sum(rate(kadr_http_requests_total{namespace="{{ $ns }}",status=~"5.."}[1h]))
+              / sum(rate(kadr_http_requests_total{namespace="{{ $ns }}"}[1h]))
+            ) > (14.4 * 0.001)
+          for: 2m
+          labels: { severity: page }
+          annotations:
+            summary: kadr-api is burning its 99.9% availability budget fourteen times too fast
+            runbook_url: {{ $runbook }}/kadr-api-error-budget-burn.md
+        - alert: KadrApiReadLatencyHigh
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(kadr_http_request_duration_seconds_bucket{namespace="{{ $ns }}",method="GET"}[10m]))) > 0.3
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: p95 of kadr-api reads is above the 300 ms SLO
+            runbook_url: {{ $runbook }}/kadr-api-latency.md
+        - alert: KadrApiWriteLatencyHigh
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(kadr_http_request_duration_seconds_bucket{namespace="{{ $ns }}",method!="GET"}[10m]))) > 0.8
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: p95 of kadr-api writes is above the 800 ms SLO
+            runbook_url: {{ $runbook }}/kadr-api-latency.md
+    - name: kadr.pipeline
+      rules:
+        - alert: KadrOutboxBacklog
+          expr: max(kadr_outbox_oldest_age_seconds{namespace="{{ $ns }}"}) > 120
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: Events wait more than two minutes in the outbox, so boards, Core and webhooks fall behind
+            runbook_url: {{ $runbook }}/kadr-outbox-backlog.md
+        - alert: KadrDeletionOpen
+          expr: max(kadr_outbox_refused{namespace="{{ $ns }}",kind="deletion"}) > 0
+          labels: { severity: page }
+          annotations:
+            summary: A step in deleting or exporting a person's data was refused or failed and is not finished
+            runbook_url: {{ $runbook }}/kadr-outbox-backlog.md
+        - alert: KadrOutboxRefused
+          expr: max(kadr_outbox_refused{namespace="{{ $ns }}",kind="entry"}) > 0
+          for: 5m
+          labels: { severity: ticket }
+          annotations:
+            summary: An event or audit entry was refused for good; it is set aside and needs a person
+            runbook_url: {{ $runbook }}/kadr-outbox-backlog.md
+        - alert: KadrOutboxMeasureMissing
+          expr: absent(kadr_outbox_oldest_age_seconds{namespace="{{ $ns }}"})
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: The outbox is not measured, so its other alerts stay silent
+            runbook_url: {{ $runbook }}/kadr-outbox-backlog.md
+        - alert: KadrScreeningWaitingForAi
+          expr: max(kadr_applications_screening{namespace="{{ $ns }}",status="pending_ai"}) > 0
+          for: 30m
+          labels: { severity: ticket }
+          annotations:
+            summary: "{{ "{{" }} $value {{ "}}" }} applications have waited over 30 minutes for AI screening"
+            runbook_url: {{ $runbook }}/kadr-screening-waiting-for-ai.md
+        - alert: KadrWorkerErrors
+          expr: |
+            sum by (worker) (rate(kadr_worker_events_total{namespace="{{ $ns }}",outcome="error"}[10m]))
+            / sum by (worker) (rate(kadr_worker_events_total{namespace="{{ $ns }}"}[10m])) > 0.05
+          for: 10m
+          labels: { severity: page }
+          annotations:
+            summary: "{{ "{{" }} $labels.worker {{ "}}" }} fails more than 5% of the events it handles"
+            runbook_url: {{ $runbook }}/kadr-worker-errors.md
+        - alert: KadrComponentDown
+          expr: up{namespace="{{ $ns }}",job=~"{{ include "kadr.fullname" . }}-.*"} == 0
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: "{{ "{{" }} $labels.job {{ "}}" }} has not answered a scrape for five minutes"
+            runbook_url: {{ $runbook }}/kadr-component-down.md
+{{- end }}
