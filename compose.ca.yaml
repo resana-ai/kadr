@@ -1,0 +1,16 @@
+x-extra-ca: &extra-ca
+  environment:
+    SSL_CERT_FILE: /etc/ssl/certs/kadr-extra-ca.pem
+    NODE_EXTRA_CA_CERTS: /etc/ssl/certs/kadr-extra-ca.pem
+  volumes:
+    - ${EXTRA_CA_FILE:?point EXTRA_CA_FILE at a PEM bundle}:/etc/ssl/certs/kadr-extra-ca.pem:ro
+
+services:
+  platform: *extra-ca
+  platform-worker: *extra-ca
+  api: *extra-ca
+  intake: *extra-ca
+  screening: *extra-ca
+  publisher: *extra-ca
+  web: *extra-ca
+  careers: *extra-ca

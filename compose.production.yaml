@@ -1,0 +1,179 @@
+# External Resana Core v2. Use independent managed data stores and runtime secrets.
+name: resana-kadr
+
+services:
+  kadr-migrate:
+    networks: [products]
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: api }
+    command: ["kadr_api.migrate"]
+    environment:
+      KADR_MIGRATION_DATABASE_URL: ${KADR_MIGRATION_DATABASE_URL:?required}
+
+  kadr-api:
+    networks:
+      kadr-private: { aliases: [api] }
+      products: { aliases: [kadr-api] }
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: api }
+    command: ["kadr_api"]
+    restart: unless-stopped
+    expose: ["8000"]
+    depends_on:
+      kadr-migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz', timeout=3)"]
+      start_period: 20s
+      interval: 10s
+      timeout: 4s
+      retries: 10
+    environment:
+      KADR_ENV: production
+      KADR_DATABASE_URL: ${KADR_DATABASE_URL:?required}
+      KADR_OIDC_ISSUER: ${CORE_PUBLIC_URL:?required}
+      KADR_OIDC_JWKS_URL: ${CORE_INTERNAL_URL:?required}/.well-known/jwks.json
+      KADR_PLATFORM_API_URL: ${CORE_INTERNAL_URL:?required}/platform/v1
+      KADR_PLATFORM_TOKEN_URL: ${CORE_INTERNAL_URL:?required}/oauth/token
+      KADR_REDIS_URL: ${KADR_REDIS_URL:?required}
+      KADR_KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:?required}
+      KADR_PLATFORM_CLIENT_SECRET: ${CORE_CLIENT_SECRET_KADR:?required}
+      KADR_ENCRYPTION_MASTER_KEY: ${KADR_ENCRYPTION_MASTER_KEY:?required}
+      KADR_PUBLIC_BASE_URL: ${KADR_WEB_URL:?required}
+      KADR_CAREERS_BASE_URL: ${CAREERS_PUBLIC_URL:?required}
+      KADR_SOHBAT_WEB_URL: ${KADR_SOHBAT_WEB_URL:-https://sohbat.resana.dwin.codes}
+      KADR_TAVAN_WEB_URL: ${KADR_TAVAN_WEB_URL:-https://tavan.resana.dwin.codes}
+      KADR_API_PUBLIC_URL: ${KADR_API_URL:?required}
+      KADR_GATEWAY_BASE_URL: ${KADR_API_URL:?required}
+      KADR_CORS_ORIGINS: '["${KADR_WEB_URL:?required}","${CAREERS_PUBLIC_URL:?required}"]'
+
+  kadr-intake:
+    networks: [kadr-private, products]
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: intake }
+    command: ["kadr_intake"]
+    restart: unless-stopped
+    depends_on:
+      kadr-api: { condition: service_healthy }
+    environment:
+      KADR_INTAKE_KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:?required}
+      KADR_INTAKE_DATABASE_URL: ${KADR_WORKER_DATABASE_URL:?required}
+      KADR_INTAKE_API_URL: http://api:8000
+      KADR_INTAKE_PLATFORM_API_URL: ${CORE_INTERNAL_URL:?required}/platform/v1
+      KADR_INTAKE_PLATFORM_TOKEN_URL: ${CORE_INTERNAL_URL:?required}/oauth/token
+      KADR_INTAKE_CLIENT_SECRET: ${CORE_CLIENT_SECRET_KADR_INTAKE:?required}
+      KADR_INTAKE_VAGHT_SOURCE: ${KADR_INTAKE_VAGHT_SOURCE:-https://vaght.resana.dwin.codes}
+      KADR_INTAKE_SOHBAT_SOURCE: ${KADR_INTAKE_SOHBAT_SOURCE:-https://sohbat.resana.dwin.codes}
+      KADR_INTAKE_PAZIRA_SOURCE: ${KADR_INTAKE_PAZIRA_SOURCE:-https://pazira.resana.dwin.codes}
+      KADR_INTAKE_TAVAN_SOURCE: ${KADR_INTAKE_TAVAN_SOURCE:-https://tavan.resana.dwin.codes}
+
+  kadr-screening:
+    networks: [kadr-private, products]
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: screening }
+    command: ["kadr_screening"]
+    restart: unless-stopped
+    depends_on:
+      kadr-api: { condition: service_healthy }
+    environment:
+      KADR_SCREENING_KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:?required}
+      KADR_SCREENING_DATABASE_URL: ${KADR_WORKER_DATABASE_URL:?required}
+      KADR_SCREENING_API_URL: http://api:8000
+      KADR_SCREENING_PLATFORM_API_URL: ${CORE_INTERNAL_URL:?required}/platform/v1
+      KADR_SCREENING_PLATFORM_TOKEN_URL: ${CORE_INTERNAL_URL:?required}/oauth/token
+      KADR_SCREENING_CLIENT_SECRET: ${CORE_CLIENT_SECRET_KADR_SCREENING:?required}
+
+  kadr-publisher:
+    networks: [kadr-private, products]
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: publisher }
+    command: ["kadr_publisher"]
+    restart: unless-stopped
+    depends_on:
+      kadr-api: { condition: service_healthy }
+    environment:
+      KADR_PUBLISHER_KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:?required}
+      KADR_PUBLISHER_DATABASE_URL: ${KADR_WORKER_DATABASE_URL:?required}
+      KADR_PUBLISHER_API_URL: http://api:8000
+      KADR_PUBLISHER_PLATFORM_API_URL: ${CORE_INTERNAL_URL:?required}/platform/v1
+      KADR_PUBLISHER_PLATFORM_TOKEN_URL: ${CORE_INTERNAL_URL:?required}/oauth/token
+      KADR_PUBLISHER_CLIENT_SECRET: ${CORE_CLIENT_SECRET_KADR_PUBLISHER:?required}
+      KADR_PUBLISHER_CAREERS_REVALIDATE_URL: http://careers:3100/api/revalidate
+      KADR_PUBLISHER_CAREERS_REVALIDATE_SECRET: ${CAREERS_REVALIDATE_SECRET:?required}
+
+  web:
+    networks:
+      kadr-private: {}
+      products: { aliases: [kadr-web] }
+    build:
+      context: .
+      dockerfile: deploy/docker/next.Dockerfile
+      args:
+        APP: web
+        RESANA_DISCOVERY_URL: ${CORE_PUBLIC_URL:?required}/discover
+        NIROO_PUBLIC_URL: ${NIROO_PUBLIC_URL:-}
+        FORI_WEB_URL: ${FORI_WEB_URL:-}
+    restart: unless-stopped
+    depends_on:
+      kadr-api: { condition: service_healthy }
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    environment:
+      KADR_API_INTERNAL_URL: http://api:8000
+      WEB_PUBLIC_URL: ${KADR_WEB_URL:?required}
+      CAREERS_PUBLIC_URL: ${CAREERS_PUBLIC_URL:?required}
+      RESANA_RENEWAL_REDIS_URL: "${RESANA_RENEWAL_REDIS_URL:-}"
+      RESANA_RENEWAL_SECRET: "${KADR_RENEWAL_SECRET:-}"
+      OIDC_ISSUER: ${CORE_PUBLIC_URL:?required}
+      OIDC_INTERNAL_URL: ${CORE_INTERNAL_URL:?required}
+      OIDC_CLIENT_SECRET: ${CORE_CLIENT_SECRET_KADR_WEB:?required}
+      COOKIE_SECURE: "true"
+      RESANA_HIRE_COPILOT_URL: ${CORE_PUBLIC_URL:?required}/copilot
+      RESANA_COPILOT_URL: ${CORE_PUBLIC_URL:?required}/copilot
+      RESANA_DISCOVERY_URL: ${CORE_PUBLIC_URL:?required}/discover
+      NIROO_PUBLIC_URL: ${NIROO_PUBLIC_URL:-}
+      FORI_WEB_URL: ${FORI_WEB_URL:-}
+
+  careers:
+    networks: [kadr-private]
+    build:
+      context: .
+      dockerfile: deploy/docker/next.Dockerfile
+      args: { APP: careers, PORT: "3100" }
+    restart: unless-stopped
+    depends_on:
+      kadr-api: { condition: service_healthy }
+    expose: ["3100"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    environment:
+      KADR_API_INTERNAL_URL: http://api:8000
+      CAREERS_PUBLIC_URL: ${CAREERS_PUBLIC_URL:?required}
+      CAREERS_PRIMARY_HOSTS: ${CAREERS_PRIMARY_HOSTS:?required}
+      CAREERS_UPLOAD_ORIGINS: ${CORE_PUBLIC_URL:?required}
+      CAREERS_REVALIDATE_SECRET: ${CAREERS_REVALIDATE_SECRET:?required}
+      CAREERS_SECRET: ${CAREERS_SECRET:?required}
+
+# Short upstream names stay in this project. Only product-qualified API names are shared.
+networks:
+  kadr-private: {}
+  # Coolify reads this name before expansion. Override networks.products.name in a second Compose file.
+  products:
+    external: true
+    name: resana-production
