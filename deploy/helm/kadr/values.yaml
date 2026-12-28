@@ -1,0 +1,177 @@
+image:
+  registry: ghcr.io
+  repository: resana-ai/kadr
+  tag: ""
+  digests: {}
+  requireDigests: false
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+hosts:
+  app: kadr.resana.ai
+  careers: careers.kadr.resana.ai
+  api: api.kadr.resana.ai
+  platform: accounts.kadr.resana.ai
+
+gateway:
+  enabled: true
+  name: public
+  namespace: envoy-gateway-system
+
+config:
+  env: production
+  logJson: true
+  otelEndpoint: ""
+  kafkaBootstrap: kafka-bootstrap.kafka.svc:9092
+  careersRevalidateSeconds: "300"
+  extra: {}
+
+sharedCore:
+  enabled: false
+  namespace: resana-hire
+  publicUrl: ""
+  internalUrl: ""
+
+secrets:
+  existingSecret: ""
+  externalSecret:
+    enabled: true
+    storeKind: ClusterSecretStore
+    storeName: vault
+    key: products/kadr
+    refreshInterval: 1h
+
+components:
+  web:
+    enabled: true
+    image: web
+    port: 3000
+    host: app
+    replicas: 2
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 512Mi } }
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 10, targetCPU: 70 }
+    probes: { liveness: /api/healthz, readiness: /api/healthz }
+    writable: [/app/apps/web/.next/cache]
+    pdb: { minAvailable: 1 }
+  careers:
+    enabled: true
+    image: careers
+    port: 3100
+    host: careers
+    replicas: 2
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 512Mi } }
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 20, targetCPU: 60 }
+    probes: { liveness: /api/healthz, readiness: /api/healthz }
+    writable: [/app/apps/careers/.next/cache]
+    pdb: { minAvailable: 1 }
+  api:
+    enabled: true
+    image: api
+    args: ["kadr_api"]
+    port: 8000
+    host: api
+    replicas: 2
+    resources: { requests: { cpu: 250m, memory: 320Mi }, limits: { memory: 768Mi } }
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 20, targetCPU: 65 }
+    probes: { liveness: /livez, readiness: /readyz, startup: /livez }
+    metrics: true
+    pdb: { minAvailable: 1 }
+  scheduler:
+    enabled: true
+    image: api
+    args: ["kadr_api.jobs.scheduler"]
+    replicas: 1
+    resources: { requests: { cpu: 50m, memory: 192Mi }, limits: { memory: 384Mi } }
+  intake:
+    enabled: true
+    image: intake
+    args: ["kadr_intake"]
+    port: 8011
+    replicas: 1
+    resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { memory: 768Mi } }
+    probes: { liveness: /livez, readiness: /readyz }
+    metrics: true
+    keda: { enabled: false, topic: kadr.application, consumerGroup: kadr-intake, lagThreshold: "20", minReplicas: 1, maxReplicas: 10 }
+  screening:
+    enabled: true
+    image: screening
+    args: ["kadr_screening"]
+    port: 8012
+    replicas: 1
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 512Mi } }
+    probes: { liveness: /livez, readiness: /readyz }
+    metrics: true
+    keda: { enabled: false, topic: kadr.application, consumerGroup: kadr-screening, lagThreshold: "20", minReplicas: 1, maxReplicas: 10 }
+  publisher:
+    enabled: true
+    image: publisher
+    args: ["kadr_publisher"]
+    port: 8013
+    replicas: 1
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 384Mi } }
+    probes: { liveness: /livez, readiness: /readyz }
+    metrics: true
+  platform:
+    enabled: true
+    image: platform
+    args: ["kadr_common.model_catalog", "exec", "kadr_platform", "serve", "--port", "8080"]
+    port: 8080
+    host: platform
+    replicas: 2
+    resources: { requests: { cpu: 250m, memory: 384Mi }, limits: { memory: 1Gi } }
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 10, targetCPU: 65 }
+    probes: { liveness: /healthz, readiness: /readyz, startup: /healthz }
+    metrics: true
+    pdb: { minAvailable: 1 }
+  platform-worker:
+    enabled: true
+    image: platform
+    args: ["kadr_common.model_catalog", "exec", "kadr_platform", "worker", "--port", "8019"]
+    port: 8019
+    extraPorts: [{ name: smtp, containerPort: 2525 }]
+    replicas: 1
+    resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } }
+    probes: { liveness: /livez, readiness: /readyz }
+    metrics: true
+
+migrations:
+  - { name: platform, image: platform, args: ["kadr_platform", "migrate"], enabled: true }
+  - { name: api, image: api, args: ["kadr_api.migrate"], enabled: true }
+
+cronJobs:
+  - { name: retention, schedule: "0 3 * * *", args: ["kadr_api.jobs.run", "retention"] }
+  - { name: purge-uploads, schedule: "30 2 * * *", args: ["kadr_api.jobs.run", "purge"] }
+  - { name: purge-idempotency, schedule: "15 * * * *", args: ["kadr_api.jobs.run", "purge_idempotency"] }
+  - { name: still-reviewing, schedule: "0 10 * * *", args: ["kadr_api.jobs.run", "still_reviewing"] }
+cronTimeZone: Asia/Tehran
+
+networkPolicy:
+  enabled: true
+  gatewayNamespace: envoy-gateway-system
+  kafkaNamespace: kafka
+  monitoringNamespace: monitoring
+  allowExternalHttps: true
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+
+alerts:
+  enabled: false
+  runbookBaseUrl: https://github.com/resana-ai/kadr/blob/HEAD/docs/runbooks
+  labels: {}
+
+postgres:
+  enabled: true
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  storage: 50Gi
+  pooler: { enabled: true, instances: 2 }
+  backups: { enabled: false, objectStore: kadr-backups }
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: { type: RuntimeDefault }

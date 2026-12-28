@@ -1,0 +1,32 @@
+hosts:
+  app: kadr.resana.localhost
+  careers: careers.kadr.resana.localhost
+  api: api.kadr.resana.localhost
+  platform: core.resana.localhost
+
+sharedCore:
+  enabled: true
+  namespace: resana-hire
+  publicUrl: http://core.resana.localhost
+  internalUrl: http://core.resana-hire.svc:8080
+
+config:
+  env: staging
+  kafkaBootstrap: redpanda.resana-hire.svc:9092
+  extra:
+    KADR_REDIS_URL: redis://valkey.resana-hire.svc:6379/10
+    KADR_REGISTER_WITH_PLATFORM: "true"
+    KADR_GATEWAY_BASE_URL: http://kadr-api.kadr.svc:8000
+
+networkPolicy:
+  kafkaNamespace: resana-hire
+
+components:
+  platform:
+    enabled: false
+  platform-worker:
+    enabled: false
+
+migrations:
+  - { name: platform, image: platform, args: ["kadr_platform", "migrate"], enabled: false }
+  - { name: api, image: api, args: ["kadr_api.migrate"], enabled: true }
