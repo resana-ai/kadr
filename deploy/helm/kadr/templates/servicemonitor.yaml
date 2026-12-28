@@ -1,0 +1,21 @@
+{{- if .Values.serviceMonitor.enabled }}
+{{- range $name, $c := .Values.components }}
+{{- if and $c.enabled $c.metrics }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "kadr.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "kadr.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "kadr.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $name }}
+  endpoints:
+    - { port: http, path: /metrics, interval: {{ $.Values.serviceMonitor.interval }} }
+{{- end }}
+{{- end }}
+{{- end }}

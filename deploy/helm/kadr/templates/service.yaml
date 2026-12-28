@@ -1,0 +1,22 @@
+{{- range $name, $c := .Values.components }}
+{{- if and $c.enabled $c.port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kadr.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "kadr.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "kadr.selectorLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+  ports:
+    - { name: http, port: {{ $c.port }}, targetPort: http }
+    {{- range $c.extraPorts }}
+    - { name: {{ .name }}, port: {{ .containerPort }}, targetPort: {{ .name }} }
+    {{- end }}
+{{- end }}
+{{- end }}
