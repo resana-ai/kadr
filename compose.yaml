@@ -1,0 +1,188 @@
+name: kadr
+
+x-python: &python
+  image: ${REGISTRY:-ghcr.io/resana-ai/kadr}/api:${TAG:-dev}
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args: { APP: api, MIRROR: "${MIRROR:-docker.io}" }
+    secrets: [ca]
+  env_file: [.env.dev]
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redpanda: { condition: service_healthy }
+
+x-platform: &platform
+  image: ${REGISTRY:-ghcr.io/resana-ai/kadr}/platform:${TAG:-dev}
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args:
+      APP: platform
+      MIRROR: "${MIRROR:-docker.io}"
+      APT_PACKAGES: "libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core tesseract-ocr tesseract-ocr-eng tesseract-ocr-fas"
+    secrets: [ca]
+  env_file: [.env.dev]
+  environment:
+    OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  restart: unless-stopped
+  volumes: [files:/var/lib/platform/files]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redpanda: { condition: service_healthy }
+    mailpit: { condition: service_started }
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 40
+  start_period: 10s
+
+services:
+  postgres:
+    image: ${MIRROR:-docker.io}/library/postgres:18-alpine
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres }
+    volumes:
+      - pg:/var/lib/postgresql
+      - ./deploy/docker/postgres-init.sh:/docker-entrypoint-initdb.d/10-kadr.sh:ro
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d kadr"], <<: *health }
+
+  redpanda:
+    image: ${MIRROR:-docker.io}/redpandadata/redpanda:v26.2.2
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:${KAFKA_PORT:-19092}
+    ports: ["${KAFKA_PORT:-19092}:19092"]
+    healthcheck: { test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"], <<: *health }
+
+  mailpit:
+    image: ${MIRROR:-docker.io}/axllent/mailpit:latest
+    ports: ["${MAILPIT_PORT:-8025}:8025"]
+
+  platform-migrate:
+    <<: *platform
+    command: ["kadr_platform", "migrate"]
+    restart: "no"
+
+  platform:
+    <<: *platform
+    command: ["kadr_common.model_catalog", "exec", "kadr_platform", "serve", "--port", "8080"]
+    ports: ["8080:8080"]
+    networks:
+      default:
+        aliases: [platform.localhost]
+    depends_on:
+      platform-migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz')"]
+      <<: *health
+
+  platform-worker:
+    <<: *platform
+    command: ["kadr_common.model_catalog", "exec", "kadr_platform", "worker", "--port", "8019"]
+    ports: ["2525:2525"]
+    depends_on:
+      platform: { condition: service_healthy }
+
+  api-migrate:
+    <<: *python
+    command: ["kadr_api.migrate"]
+    restart: "no"
+
+  api:
+    <<: *python
+    command: ["kadr_api"]
+    ports: ["8000:8000"]
+    depends_on:
+      api-migrate: { condition: service_completed_successfully }
+      platform: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      <<: *health
+
+  intake:
+    <<: *python
+    image: ${REGISTRY:-ghcr.io/resana-ai/kadr}/intake:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: intake, MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    command: ["kadr_intake"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  screening:
+    <<: *python
+    image: ${REGISTRY:-ghcr.io/resana-ai/kadr}/screening:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: screening, MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    command: ["kadr_screening"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  publisher:
+    <<: *python
+    image: ${REGISTRY:-ghcr.io/resana-ai/kadr}/publisher:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: publisher, MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    command: ["kadr_publisher"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    image: ${REGISTRY:-ghcr.io/resana-ai/kadr}/web:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: deploy/docker/next.Dockerfile
+      args: { APP: web, PORT: "3000", MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    env_file: [.env.dev]
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/healthz"]
+      <<: *health
+
+  careers:
+    image: ${REGISTRY:-ghcr.io/resana-ai/kadr}/careers:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: deploy/docker/next.Dockerfile
+      args: { APP: careers, PORT: "3100", MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    env_file: [.env.dev]
+    restart: unless-stopped
+    ports: ["3100:3100"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/api/healthz"]
+      <<: *health
+
+  clamav:
+    image: ${MIRROR:-docker.io}/clamav/clamav:1.5
+    profiles: [full]
+
+secrets:
+  ca:
+    file: ${BUILD_CA_FILE:-./deploy/docker/no-ca.pem}
+
+volumes:
+  pg: {}
+  files: {}
