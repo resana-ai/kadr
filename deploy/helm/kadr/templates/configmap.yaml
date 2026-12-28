@@ -1,0 +1,77 @@
+{{- $app := include "kadr.url" .Values.hosts.app -}}
+{{- $careers := include "kadr.url" .Values.hosts.careers -}}
+{{- $api := include "kadr.url" .Values.hosts.api -}}
+{{- $platform := include "kadr.url" .Values.hosts.platform -}}
+{{- $full := include "kadr.fullname" . -}}
+{{- $platformInternal := printf "http://%s-platform:8080" $full -}}
+{{- if .Values.sharedCore.enabled -}}
+{{- $platform = required "sharedCore.publicUrl is required" .Values.sharedCore.publicUrl -}}
+{{- $platformInternal = required "sharedCore.internalUrl is required" .Values.sharedCore.internalUrl -}}
+{{- end -}}
+{{- $apiInternal := printf "http://%s-api:8000" $full -}}
+{{- $kafka := .Values.config.kafkaBootstrap -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $full }}-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2" # before the migration, which needs it
+  labels:
+    {{- include "kadr.labels" . | nindent 4 }}
+data:
+  ENVIRONMENT: {{ .Values.config.env | quote }}
+  KADR_ENV: {{ .Values.config.env | quote }}
+  KADR_LOG_JSON: {{ .Values.config.logJson | quote }}
+  KADR_BUS: "kafka"
+  KADR_KAFKA_BOOTSTRAP: {{ $kafka | quote }}
+  KADR_EMBEDDED_RELAY: "true"
+  KADR_PUBLIC_BASE_URL: {{ $app | quote }}
+  KADR_CAREERS_BASE_URL: {{ $careers | quote }}
+  KADR_API_PUBLIC_URL: {{ $api | quote }}
+  KADR_OIDC_ISSUER: {{ $platform | quote }}
+  KADR_OIDC_JWKS_URL: {{ printf "%s/.well-known/jwks.json" $platformInternal | quote }}
+  KADR_PLATFORM_API_URL: {{ printf "%s/platform/v1" $platformInternal | quote }}
+  KADR_PLATFORM_TOKEN_URL: {{ printf "%s/oauth/token" $platformInternal | quote }}
+  KADR_CORS_ORIGINS: {{ list $app $careers | toJson | quote }}
+  KADR_PROMPTS_DIR: "/app/product-prompts/kadr"
+  KADR_MIGRATIONS_ROOT: "/app"
+  {{- range $w := list "INTAKE" "SCREENING" "PUBLISHER" }}
+  KADR_{{ $w }}_KAFKA_BOOTSTRAP: {{ $kafka | quote }}
+  KADR_{{ $w }}_API_URL: {{ $apiInternal | quote }}
+  KADR_{{ $w }}_PLATFORM_API_URL: {{ printf "%s/platform/v1" $platformInternal | quote }}
+  KADR_{{ $w }}_PLATFORM_TOKEN_URL: {{ printf "%s/oauth/token" $platformInternal | quote }}
+  KADR_{{ $w }}_LOG_JSON: {{ $.Values.config.logJson | quote }}
+  {{- with $.Values.config.otelEndpoint }}
+  KADR_{{ $w }}_OTEL_ENDPOINT: {{ . | quote }}
+  {{- end }}
+  {{- end }}
+  KADR_PUBLISHER_CAREERS_REVALIDATE_URL: {{ printf "http://%s-careers:3100/api/revalidate" $full | quote }}
+  PLATFORM_ENV: {{ .Values.config.env | quote }}
+  PLATFORM_LOG_JSON: {{ .Values.config.logJson | quote }}
+  PLATFORM_ISSUER: {{ $platform | quote }}
+  PLATFORM_PUBLIC_URL: {{ $platform | quote }}
+  PLATFORM_KAFKA_BOOTSTRAP: {{ $kafka | quote }}
+  PLATFORM_SECURE_COOKIES: "true"
+  PLATFORM_STORAGE_BACKEND: "s3"
+  PLATFORM_PROMPTS_DIR: "/app/prompts"
+  PLATFORM_MIGRATIONS_ROOT: "/app"
+  PLATFORM_CORS_ORIGINS: {{ list $app $careers | toJson | quote }}
+  {{- with .Values.config.otelEndpoint }}
+  KADR_OTEL_ENDPOINT: {{ . | quote }}
+  PLATFORM_OTEL_ENDPOINT: {{ . | quote }}
+  {{- end }}
+  KADR_API_INTERNAL_URL: {{ $apiInternal | quote }}
+  PLATFORM_INTERNAL_URL: {{ $platformInternal | quote }}
+  OIDC_ISSUER: {{ $platform | quote }}
+  OIDC_INTERNAL_URL: {{ $platformInternal | quote }}
+  OIDC_CLIENT_ID: "kadr-web"
+  RESANA_COPILOT_URL: {{ printf "%s/copilot" $platform | quote }}
+  WEB_PUBLIC_URL: {{ $app | quote }}
+  COOKIE_SECURE: "true"
+  CAREERS_PUBLIC_URL: {{ $careers | quote }}
+  CAREERS_PRIMARY_HOSTS: {{ .Values.hosts.careers | quote }}
+  CAREERS_UPLOAD_ORIGINS: {{ $platform | quote }}
+  CAREERS_REVALIDATE_SECONDS: {{ .Values.config.careersRevalidateSeconds | quote }}
+  {{- range $key, $value := .Values.config.extra }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
