@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "kadr.fullname" . }}-smoke
+  labels:
+    {{- include "kadr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: smoke
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  containers:
+    - name: smoke
+      image: {{ include "kadr.image" (list . "api") | quote }}
+      command: ["python", "-c"]
+      args:
+        - |
+          import sys, urllib.request
+          base = "{{ include "kadr.fullname" . }}"
+          for url in (f"http://{base}-api:8000/readyz", f"http://{base}-platform:8080/readyz", f"http://{base}-web:3000/api/healthz", f"http://{base}-careers:3100/api/healthz"):
+              with urllib.request.urlopen(url, timeout=10) as res:
+                  if res.status != 200:
+                      sys.exit(f"{url} answered {res.status}")
+      resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 128Mi } }
+      securityContext:
+        {{- include "kadr.containerSecurity" . | nindent 8 }}
