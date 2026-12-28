@@ -1,0 +1,97 @@
+{{- range $name, $c := .Values.components }}
+{{- if $c.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kadr.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "kadr.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  {{- if not (or (and $c.autoscaling $c.autoscaling.enabled) (and $c.keda $c.keda.enabled)) }}
+  replicas: {{ $c.replicas | default 1 }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 25%, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "kadr.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $name }}
+  template:
+    metadata:
+      labels:
+        {{- include "kadr.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $name }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "kadr.fullname" $ }}
+      automountServiceAccountToken: false
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "kadr.selectorLabels" $ | nindent 14 }}
+              app.kubernetes.io/component: {{ $name }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: {{ $name }}
+          image: {{ include "kadr.image" (list $ $c.image) | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- with $c.args }}
+          args: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or $c.port $c.extraPorts }}
+          ports:
+            {{- if $c.port }}
+            - { name: http, containerPort: {{ $c.port }} }
+            {{- end }}
+            {{- range $c.extraPorts }}
+            - { name: {{ .name }}, containerPort: {{ .containerPort }} }
+            {{- end }}
+          {{- end }}
+          envFrom:
+            {{- include "kadr.envFrom" $ | nindent 12 }}
+          resources: {{- toYaml $c.resources | nindent 12 }}
+          securityContext:
+            {{- include "kadr.containerSecurity" $ | nindent 12 }}
+          {{- with $c.probes }}
+          startupProbe:
+            httpGet: { path: {{ .startup | default .liveness }}, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: {{ .liveness }}, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: {{ .readiness }}, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          {{- end }}
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            {{- range $i, $path := $c.writable }}
+            - { name: {{ printf "writable-%d" $i }}, mountPath: {{ $path }} }
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 512Mi }
+        {{- range $i, $path := $c.writable }}
+        - name: {{ printf "writable-%d" $i }}
+          emptyDir: { sizeLimit: 1Gi }
+        {{- end }}
+{{- end }}
+{{- end }}

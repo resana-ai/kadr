@@ -1,0 +1,41 @@
+{{- range .Values.cronJobs }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "kadr.fullname" $ }}-{{ .name }}
+  labels:
+    {{- include "kadr.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: cron
+spec:
+  schedule: {{ .schedule | quote }}
+  timeZone: {{ $.Values.cronTimeZone }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            {{- include "kadr.selectorLabels" $ | nindent 12 }}
+            app.kubernetes.io/component: cron
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "kadr.fullname" $ }}
+          automountServiceAccountToken: false
+          securityContext: {{- toYaml $.Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: job
+              image: {{ include "kadr.image" (list $ (.image | default "api")) | quote }}
+              args: {{- toYaml .args | nindent 16 }}
+              envFrom:
+                {{- include "kadr.envFrom" $ | nindent 16 }}
+              resources: { requests: { cpu: 50m, memory: 192Mi }, limits: { memory: 512Mi } }
+              securityContext:
+                {{- include "kadr.containerSecurity" $ | nindent 16 }}
+              volumeMounts: [{ name: tmp, mountPath: /tmp }]
+          volumes: [{ name: tmp, emptyDir: { sizeLimit: 64Mi } }]
+{{- end }}
