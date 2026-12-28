@@ -1,0 +1,10 @@
+apiVersion: v2
+name: kadr
+description: Kadr — hiring for Iranian companies on the Resana platform
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"
+icon: https://raw.githubusercontent.com/resana-ai/kadr/main/apps/web/public/icon-512.png
+home: https://github.com/resana-ai/kadr
+keywords: [hiring, ats, resana]
