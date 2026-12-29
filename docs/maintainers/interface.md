@@ -1,0 +1,34 @@
+# Kadr interface behavior
+
+## Sessions, jobs and applications
+
+The [renewal coordinator](../../apps/web/src/lib/renewal.ts) runs on the server. Concurrent tabs share one rotating OAuth token exchange. Redis holds opaque identifiers and short-lived authenticated ciphertext. A replica with a mismatched configuration cannot read the result or acquire a competing lock. If Core's reply is lost, keep the lease until timeout to avoid an immediate second redemption. A refusal returns null. A provider outage must throw so the handler can keep the cookies and offer retry. Invalidate the stored result before revoking a token family. Keep secrets and receipt data out of the browser bundle.
+
+When changing language from the [account menu](../../apps/web/src/components/shell/user-menu.tsx), let the browser carry the fragment through the HTTP redirect for the default locale. In the [resource menu](../../apps/web/src/components/resource-keys.ts), preserve native disclosure and Tab behavior while adding navigation for long lists.
+
+Only typing schedules the [job search debounce](../../apps/web/src/components/jobs/jobs-filter.tsx). Applying a pin can also change the query, while a slow page response leaves the old URL visible. Cancel any outstanding edit before switching. The [job editor](../../apps/web/src/components/jobs/job-editor.tsx) reconciles only untouched fields, including fields in the other language. Retry once for a known enrichment transition. Show a conflict if a colleague also changed the draft.
+
+Reject repeated, malformed or oversized [inbox cursors](../../apps/web/src/lib/inbox-filters.ts). In the [application timeline](../../apps/web/src/components/application/application-timeline.tsx), cancel pending reads and clear history on applicant changes and explicit refresh. Check permission again when navigating back. An [old schedule link](../../apps/careers/src/app/%5Blocale%5D/p/%5Btoken%5D/schedule/page.tsx) can refer to a confirmed slot. Send the returning applicant to the receipt while keeping real errors visible.
+
+[Chapter labels](../../apps/web/src/components/feature-chapters.ts) come from Core's bilingual guides through `scripts/build_reference.py`. Edit the guide source when changing a label. The standalone viewer and Core ship local contracts. Persist only public catalogue identifiers since a search can contain private terms. Keep the reference usable even if the optional drawings built by `scripts/iso/build.sh` are missing.
+
+## Agent feedback
+
+The [activity map](../../packages/ui/src/agent-map.tsx) is read-only. Present measured counts from receipts and leave approvals, retries and mutations in Copilot. Automatic scrolling during polling belongs inside the rail. A short [status response](../../packages/ui/src/ai.tsx) can omit a previous result. Keep the receipt on its original tool instead of matching steps by position alone. Preserve focus if a person already reached a review or recovery action. Only display the recognized [stop reasons](../../packages/ui/src/agent-stop.ts) shared with Core. Provider diagnostics and arbitrary tool output do not belong here.
+
+[Text refinement](../../packages/ui/src/refine.tsx) works with the current field, a purpose and facts the person already saved. A plain form identifies the target by name. A successful proposal still needs explicit acceptance. Keep the previous text available and show a word comparison when it is useful. Long texts or translations with little overlap are clearer without marking every word. A diagnostic response cannot become an editable suggestion. The [layout](../../packages/ui/src/styles.css) keeps the inspector inside its bubble, wraps long names and instructions, and yields touch and focus to the palette and drawer.
+
+Keep pending edits in the same field and form. [Text refinement](../../packages/ui/src/refine.tsx) moves focus to the panel before an active button is replaced and restores the open control on Escape. It must leave any intentional focus change alone. A nested dismissal must never discard the containing application or message. The [field binding](../../packages/ui/src/draft-field.ts) rechecks editability, composition, content, form ownership and the current maximum length. Measure that limit in UTF-16 units as HTML does. Reject an overlong suggestion as a whole so that acceptance and Undo describe exactly what is in the field. The [message wrapper](../../apps/web/src/components/refine.tsx) also checks template variables. The caller supplies the existing field limit for controlled inputs.
+
+
+## Illustrated controls
+
+The [SVG engine](../../packages/ui/src/iso/engine.ts) draws the resting state on the server. The browser mounts the interaction layer over the same shapes. The world axes point down-right, down-left and upward for x, y and z. Present the top, front (+y) and side (+x) faces. Within a face, u points right and v up. On the top they follow x and y. A solid's dimensions are width, depth and height. A cut can lie flat or stand on its front or side. Specify rounded profiles, ellipses or a custom outline in counter-clockwise order using coordinates between zero and one. A sphere uses the solid's width as its diameter.
+
+Extrude the profile along the remaining axis. Draw the floor, traveling cubes and then axis-aligned parts from back to front. Rotate about the floor center, project world vectors onto the screen and keep space for motion in the 480 × 372 resting view. Since rotation changes the number of visible faces, match SVG paths by position and class in drawing order. A horizontal item rises and a panel key moves outward. A pressed-only mark follows its key. Keys in the same exclusive group release one another.
+
+[Workstations](../../packages/ui/src/iso/workstations.ts) use an 80 × 76 local area so one object can appear in a heading or on a map. Match the specific activity before generic words such as job or report. Each [device row](../../packages/ui/src/iso/devices.ts) represents a chapter, its workflow and API. [Hiring scene](../../apps/web/src/components/hiring-scene.tsx) models keep the numbered component linked to its action after a change of artwork.
+
+The [figure component](../../packages/ui/src/iso/figure.tsx) supplies a named group of controls in reading order, screen reader instructions and a text link for each destination. Track each button by its part ID. Handle pointer, touch, drag and keyboard focus. The [stage CSS](../../packages/ui/src/iso/iso.css) uses the product's art colors. The drawing, labels and touch targets enlarge together within half the surrounding gutter on each side. Leave room for phone focus rings.
+
+Stop background motion behind a dialog. A change to reduced motion mid-spring must clear the stored velocity as well as the animation callbacks. Idle movement needs a lower frame rate than direct manipulation. Limit its duration after the latest touch or return to view.
