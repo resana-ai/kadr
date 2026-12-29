@@ -1,0 +1,227 @@
+<p align="center"><img src="apps/web/public/reference/mark.svg" alt="Kadr" width="80" height="80"></p>
+
+<h1 align="center">Kadr</h1>
+
+<p align="center"><strong>Follow every application from a private draft to a reviewed offer.</strong></p>
+
+<p align="center">
+<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="13 feature guides" height="28"></a>
+<a href="docs/guide/en/interfaces.md"><img src="docs/guide/badges/interfaces.svg" alt="281 API operations" height="28"></a>
+<a href="docs/guide/en/agents.md"><img src="docs/guide/badges/agents.svg" alt="2 guided workflows" height="28"></a>
+<a href="docs/guide/en/deployment.md"><img src="docs/guide/badges/kubernetes.svg" alt="9 Kubernetes workloads" height="28"></a>
+</p>
+
+<p align="center">
+<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual</a>
+</p>
+
+<p align="center">
+<a href="docs/guide/en/features.md">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/journey.png">
+  <img src="docs/images/journey.gif" alt="Kadr workflow. Create a job draft → Find applicants and plan follow-up → Review and compare evidence" width="100%">
+</picture>
+</a>
+</p>
+
+Applicant tracking for professional hiring — jobs, pipeline, interviews, offers.
+
+[View a static illustration](docs/images/journey.png) · [Open the animated workflow](docs/images/journey.gif)
+
+## Start with a real task
+
+### Hire two support engineers
+
+Hire two support engineers. Draft the opening, add one essential screening question and inspect the form as a candidate. After the first application arrives, compare the evidence with the same criteria used for the next person.
+
+<p align="center"><img src="docs/guide/figures/guide-job-drafts.svg" alt="Create a job draft" width="624"></p>
+
+| Step | Guide | How to check your work |
+| --- | --- | --- |
+| 1 | [Create a job draft](docs/guide/en/features.md#topic-job-drafts) | Review the salary range and the proposed criteria in Edit while the job is a draft. |
+| 2 | [Find applicants and plan follow-up](docs/guide/en/features.md#topic-applicant-inbox) | Check whether a transfer already exists before scheduling another follow-up. |
+| 3 | [Review and compare evidence](docs/guide/en/features.md#topic-screening-review) | Compare the recorded evidence with the confirmed criteria. Correct a mismatch in the assessment. |
+
+![Kadr workspace in English](docs/images/workspace.png)
+
+> [!TIP]
+> **The timeline shows the intended person and role.** Reserve screenings against the workspace plan before processing a batch. When an upload is interrupted, inspect the ticket and reservation first. A ZIP may hit the intake service limit earlier than the plan limit.
+
+Free includes 100 AI screenings per month. Team includes 1,000 and costs 39,000,000 IRR a month. Active reservations count against the current allowance. A plan change preserves reservations. ZIP uploads respect the lower of the plan and service limits.
+
+## AI agents and human review
+
+Open Copilot in the relevant account. Try this request against a record you can inspect.
+
+<p align="center"><img src="docs/guide/figures/ai.svg" alt="Request, assistant and review in Kadr" width="624"></p>
+
+> [!NOTE]
+> Show the open roles in Kadr. Which applications need my review? Give the source for each number and leave the pipeline where it is.
+
+Choose **Search Kadr roles** in the workflow guide. The registered agent is `resana.hire_copilot`. This sequence uses registered tools. Check the résumé excerpt against the original file. A missing date is a question to resolve with the applicant. A screening suggestion never substitutes for an accountable decision.
+
+<details>
+<summary>Trace the agent’s tool calls</summary>
+
+```mermaid
+sequenceDiagram
+    actor Person
+    participant Run as Workflow
+    participant P0 as Kadr
+    Person->>Run: kadr_roles
+    Note over Person,Run: Check account, permissions and inputs
+    Run->>P0: list_jobs
+    P0-->>Run: Result or request for review
+    Run-->>Person: Inspect the record and any outstanding decision
+```
+
+</details>
+
+> [!IMPORTANT]
+> Check the active account and workspace before confirming a proposal. If a tool stops at a permission or approval step, inspect the saved record before retrying.
+
+[![The Kadr AI guide and example request](docs/images/assistant-guide.png)](docs/guide/en/agents.md)
+
+> [!CAUTION]
+> A missing detail in a parsed résumé can change a screening result. Open the source document and record a human decision before declining a candidate.
+
+## System design
+
+Kadr links an application to a job and a person. Review contact corrections before merging two records. Stage history stays with the application. Review referrals from Moaref and consented transfers from Fori. A recorded hire can start a Pazira checklist. Compare the vacancy and person on both sides before repeating a transfer.
+
+[![Kadr system architecture, components and data flow](docs/images/system-design.png)](docs/images/system-design.svg)
+
+Open the [architecture explorer](docs/architecture/explore.html) in your checkout. Select a service to follow the request, trace a Copilot review or change replica counts to see how Kubernetes resource requests change.
+
+[Open the vector diagram](docs/images/system-design.svg) · [Diagram source](docs/architecture/system.py) · [Components and data paths](docs/architecture/system.json) · [Rendering instructions](docs/architecture/render.md)
+
+<details>
+<summary>Trace an individual request</summary>
+
+```mermaid
+flowchart LR
+  U["Recruiter"] --> W["Job and applications"]
+  W --> P["Kadr API"]
+  P --> C["Evidence review"]
+  C --> S[("A recorded stage decision")]
+  U -. "Connected workflow" .-> A["Resana Copilot"]
+  A --> G["Core identity and tool policy"]
+  G --> P
+  A -. "Optional inference" .-> M["Model router"]
+  S --> V["Pipeline"]
+```
+
+</details>
+
+**281 documented HTTP operations** · **130 MCP tools** · **2 guided workflows** · **13 feature guides**
+
+Use the [interface inventory](docs/guide/en/interfaces.md) to identify the operation and its product. The [interactive reference](apps/web/public/reference/index.html) includes the exported request and response definitions. A registered tool still needs the relevant user's access and an enabled product.
+
+## Install with Docker
+
+Run these commands in a checkout of this repository with Docker, Compose v2 and Make available. Use a disposable database. The development target waits for Compose and then loads sample records. The careers site and recruiter panel are separate web entry points. Set up a test organization before reviewing applicants.
+
+```bash
+set -eu
+make dev
+```
+
+Open [the development site](http://localhost:3000). Reserve the published host ports `2525`, `3000`, `3100`, `5432`, `8000`, `8025`, `8080`, `19092` when running the complete development stack. Use the same Compose project when reading the logs.
+
+```bash
+docker compose ps
+docker compose logs --tail=60 web api careers screening
+```
+
+[Deployment guide](docs/guide/en/deployment.md) · [First workflow](docs/guide/en/features.md) · [Developer setup](DEVELOPMENT.md)
+
+## Kubernetes and Helm
+
+<p align="center"><img src="docs/guide/figures/kubernetes.svg" alt="Kadr Helm chart and 9 workloads" width="624"></p>
+
+The [kadr chart](deploy/helm/kadr/Chart.yaml) describes 9 application components. Inspect its [values](deploy/helm/kadr/values.yaml) and render a preview before selecting an environment.
+
+```bash
+set -eu
+umask 077
+chart=deploy/helm/kadr
+helm lint "$chart"
+preview=$(mktemp)
+helm template kadr "$chart" --namespace resana > "$preview"
+grep '^kind:' "$preview" | sort | uniq -c
+printf 'Review %s locally\n' "$preview"
+```
+
+| Chart key | Enabled | Replicas | CPU request | Memory request | Autoscaling |
+| --- | --- | --- | --- | --- | --- |
+| `components.web` | Yes | 2 | 100m | 192Mi | HPA 2–10 |
+| `components.careers` | Yes | 2 | 100m | 192Mi | HPA 2–20 |
+| `components.api` | Yes | 2 | 250m | 320Mi | HPA 2–20 |
+| `components.scheduler` | Yes | 1 | 50m | 192Mi | Off |
+| `components.intake` | Yes | 1 | 200m | 256Mi | Off |
+| `components.screening` | Yes | 1 | 100m | 192Mi | Off |
+| `components.publisher` | Yes | 1 | 100m | 192Mi | Off |
+| `components.platform` | Yes | 2 | 250m | 384Mi | HPA 2–10 |
+| `components.platform-worker` | Yes | 1 | 100m | 256Mi | Off |
+
+At the chart minimum, 13 application pods request 1.95 CPU cores and 3,264 MiB of RAM. [Compare replica counts](docs/explore.html?lang=en#kubernetes) in the downloaded guide and export the estimate as JSON.
+
+The table shows requests per replica and the chart’s autoscaling range. A dash means the value is unspecified. KEDA workloads require its operator and event sources.
+
+> [!WARNING]
+> Allow capacity for data services, system pods and overlapping replicas during a rollout. Keep cluster credentials and production values out of the checkout.
+
+Compare intake throughput, the screening backlog and outstanding reservations. A slow model can increase the queue even when the web tier has spare capacity. Check one application through to its saved evidence before increasing concurrency.
+
+## Ansible release checks
+
+Use [the release playbook](deploy/ansible/release.yml) from the product checkout. The initial check leaves the cluster unchanged. Prepare an absolute, private values file for your target environment.
+
+```bash
+python3.13 -m venv .release-venv
+. .release-venv/bin/activate
+python -m pip install ansible==13.8.0
+ansible-galaxy collection list kubernetes.core
+helm version --short
+ansible-playbook -i localhost, deploy/ansible/release.yml --check
+```
+
+[Review values, rollout and recovery](docs/guide/en/deployment.md) before enabling an install. Choose a single owner for a release. Check the existing state before switching tools.
+
+## OpenTofu, Terraform and GitOps
+
+<p align="center"><img src="docs/guide/figures/infrastructure.svg" alt="OpenTofu, Helm and Terraform" width="624"></p>
+
+Compare a local render of the kadr chart with the Helm provider. Install Python 3.10+, Helm 3 and one of the two supported engines. Pick one command and set the preview Kubernetes version to match your target.
+
+```bash
+python3 deploy/cloud/run.py preview tofu --kube-version 1.35.0
+python3 deploy/cloud/run.py preview terraform --kube-version 1.35.0
+```
+
+The sample chart renders **43 Kubernetes objects** without test hooks. Open the [OpenTofu guide](docs/explore.html?lang=en&engine=tofu#infrastructure) or [Terraform guide](docs/explore.html?lang=en&engine=terraform#infrastructure) in the checkout to compare the JSON counts, then review the plan with the release owner.
+
+| Path | What it does |
+| --- | --- |
+| [OpenTofu and Terraform](deploy/cloud/preview/main.tf) | Compare resources by kind with a provider plan. The preview has no writable release. |
+| [Remote state](deploy/cloud/release/main.tf) | Prepare a separate stage, review the Kubernetes namespace and lock state before applying a plan. |
+| [Vagrant lab](deploy/cloud/Vagrantfile) | Package the chart at HEAD. Compare both engines in an isolated Ubuntu or Debian guest. |
+| [Flux GitOps](deploy/cloud/run.py) | Generate a suspended HelmRelease for a reviewed Git source and a namespace-scoped values Secret. |
+
+### Verify a release from GitHub and GHCR
+
+Before rolling out Kadr, match the signed container images to the Helm chart and Git commit. The [release guide](docs/releases.md) lists the image paths, checksums and verification commands.
+
+[Follow the release, VM and GitOps instructions](docs/guide/en/deployment.md) · [Explore the interactive guide](docs/explore.html#infrastructure)
+
+## Explore the guides
+
+[![Kadr home in dark mode](docs/images/resana-dark.png)](docs/guide/en/index.md)
+
+[![Kadr interactive manual in dark mode](docs/images/manual-dark.png)](docs/explore.html)
+
+Open `docs/explore.html` from the checkout in your browser. Select a numbered part of the illustration, search for a feature with **Ctrl+K** and follow its links to the relevant API and agent tools. The Markdown editions work directly in the repository.
+
+[English guides](docs/guide/en/index.md) · [Workflow steps](docs/guide/en/agents.md) · [API inventory](docs/guide/en/interfaces.md)
+
+[Docker Compose](docs/guide/en/deployment.md#deploy-docker) · [Helm](docs/guide/en/deployment.md#deploy-kubernetes) · [Ansible](docs/guide/en/deployment.md#deploy-ansible) · [OpenTofu and Terraform](docs/guide/en/deployment.md#deploy-infrastructure) · [Vagrant](docs/guide/en/deployment.md#deploy-vagrant) · [Flux](docs/guide/en/deployment.md#deploy-flux)
