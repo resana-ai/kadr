@@ -1,0 +1,14 @@
+{
+  "chart": "kadr",
+  "images": [
+    "api",
+    "platform",
+    "intake",
+    "screening",
+    "publisher",
+    "web",
+    "careers"
+  ],
+  "openapi": "apps/api/openapi.json",
+  "use_repository_name": false
+}
