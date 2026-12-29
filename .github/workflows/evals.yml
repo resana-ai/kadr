@@ -1,0 +1,54 @@
+name: evals
+on:
+  pull_request:
+    paths:
+      - prompts/**
+      - apps/platform/src/kadr_platform/providers/llm.py
+      - apps/platform/src/kadr_platform/services/ai.py
+      - apps/screening/src/kadr_screening/logic.py
+      - apps/api/src/kadr_api/domain/inclusive.py
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prompts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked --all-packages
+      - name: Golden sets for every prompt against the free models
+        run: uv run pytest prompts -o python_files=eval.py -p no:cacheprovider
+      - name: Publish the scoreboard
+        if: always()
+        run: |
+          if [ -f var/evals/report.md ]; then cat var/evals/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Comment the scoreboard on the pull request
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f var/evals/report.md ]; then
+            { echo "### Prompt evals"; echo; cat var/evals/report.md; } > comment.md
+            gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last || \\
+              gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md
+          fi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: eval-report
+          path: var/evals
