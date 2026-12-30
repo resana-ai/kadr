@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,18 @@ def capture(*args: str, env: dict[str, str] | None = None) -> str:
             raise RuntimeError(result.stdout.strip())
         result.check_returncode()
     return result.stdout
+
+
+def read_index(reference: str) -> str:
+    """Allow GHCR time to serve a newly pushed index at the original digest."""
+    command = ("docker", "buildx", "imagetools", "inspect", "--raw", reference)
+    for delay in (2, 4, 8, 16, 30):
+        try:
+            return capture(*command)
+        except subprocess.CalledProcessError:
+            print(f"Image index unavailable. Retrying the same digest in {delay}s.", flush=True)
+            time.sleep(delay)
+    return capture(*command)
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -204,7 +217,7 @@ class Release:
             )
             digest = digest_of(json.loads(metadata.read_text())[target]["containerimage.digest"])
         reference = f"{image}@{digest}"
-        raw = capture("docker", "buildx", "imagetools", "inspect", "--raw", reference)
+        raw = read_index(reference)
         platforms = {
             item.get("platform", {}).get("architecture")
             for item in json.loads(raw)["manifests"]
