@@ -8,7 +8,7 @@ dev:
 	$(MAKE) seed
 
 seed:
-	uv run python scripts/seed_demo.py --mailpit $(MAILPIT)
+	uv run --locked --package kadr-api python scripts/seed_demo.py --mailpit $(MAILPIT)
 
 down:
 	$(COMPOSE) down
