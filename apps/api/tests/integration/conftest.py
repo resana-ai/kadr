@@ -99,8 +99,7 @@ def admin() -> Iterator[str]:
     yield from admin_url()
 
 
-@pytest.fixture(scope="session")
-def database(admin: str) -> Iterator[dict[str, str]]:
+def _migrated_database(admin: str) -> Iterator[dict[str, str]]:
     name = f"kadr_it_{secrets.token_hex(4)}"
     asyncio.run(provision(admin, name, kadr_roles=True))
     base = admin.rsplit("/", 1)[0].replace("postgresql://", "")
@@ -111,6 +110,16 @@ def database(admin: str) -> Iterator[dict[str, str]]:
         yield {"owner": owner, "app": f"postgresql+asyncpg://kadr_app:kadr_app@{host}/{name}"}
     finally:
         asyncio.run(drop_database(admin, name))
+
+
+@pytest.fixture(scope="session")
+def database(admin: str) -> Iterator[dict[str, str]]:
+    yield from _migrated_database(admin)
+
+
+@pytest.fixture
+def relay_database(admin: str) -> Iterator[dict[str, str]]:
+    yield from _migrated_database(admin)
 
 
 @pytest.fixture(scope="session")

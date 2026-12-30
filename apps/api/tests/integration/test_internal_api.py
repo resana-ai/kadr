@@ -102,7 +102,9 @@ async def test_publications_parsing_and_withdrawals(stack: Stack, factory: Facto
     assert res.status_code == 200, res.text
     candidate_id = (await sara.get(f"/v1/applications/{app_id}")).json()["candidate"]["id"]
     candidate = (await sara.get(f"/v1/candidates/{candidate_id}")).json()
-    assert "parsing.alt@example.com" in candidate["emails"]
+    assert candidate["emails"] == ["parsing@example.com"]
+    assert len(candidate["phones"]) == 1
+    assert candidate["phones"][0].endswith("9126660101")
     assert "https://github.com/parsing" in candidate["links"]
     assert "gender" not in (candidate.get("profile") or {})
 

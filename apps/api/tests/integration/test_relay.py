@@ -1,4 +1,5 @@
 import json
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
@@ -9,8 +10,8 @@ from aiokafka.errors import (
     MessageSizeTooLargeError,
     PolicyViolationError,
 )
-from api_harness import Stack
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kadr_api.context import NOTIFICATIONS_TOPIC
 from kadr_api.db import system_session
@@ -19,11 +20,24 @@ from kadr_api.models import AuditEvent, Outbox
 from kadr_api.relay import forward_audit_once, record_hires_once, relay_once, report_usage_once
 from kadr_api.services import usage
 from kadr_api.services.hire_records import HIRES_TOPIC
+from kadr_common.db import create_sessionmaker
 from kadr_common.events import CloudEvent
 from kadr_common.ids import new_id
 from kadr_common.platform import PlatformClient
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration]
+
+
+type RelayDB = async_sessionmaker[AsyncSession]
+
+
+@pytest.fixture
+async def db(relay_database: dict[str, str]) -> AsyncIterator[RelayDB]:
+    engine, sessions = create_sessionmaker(relay_database["app"])
+    try:
+        yield sessions
+    finally:
+        await engine.dispose()
 
 
 class Bus:
@@ -67,15 +81,14 @@ class Core:
         )
 
 
-async def store(stack: Stack, *rows: Any) -> None:
-    await stack.settle()
-    async with system_session(stack.app.state.sessionmaker) as session:
+async def store(db: RelayDB, *rows: Any) -> None:
+    async with system_session(db) as session:
         session.add_all(rows)
 
 
-async def waiting(stack: Stack, model: Any) -> list[str]:
+async def waiting(db: RelayDB, model: Any) -> list[str]:
     mark = model.forwarded_at if model is AuditEvent else model.published_at
-    async with system_session(stack.app.state.sessionmaker) as session:
+    async with system_session(db) as session:
         return list((await session.scalars(select(model.id).where(mark.is_(None)))).all())
 
 
@@ -83,10 +96,10 @@ def event(topic: str, key: str, payload: bytes, org: str = "org_here") -> Outbox
     return Outbox(id=new_id("evt"), tenant_id=org, topic=topic, key=key, payload=payload)
 
 
-async def test_an_event_that_fails_alone_holds_up_only_its_own_record(stack: Stack) -> None:
-    db, bus = stack.app.state.sessionmaker, Bus()
+async def test_an_event_that_fails_alone_holds_up_only_its_own_record(db: RelayDB) -> None:
+    bus = Bus()
     names = [("a1", "a"), ("huge", "b"), ("b2", "b"), ("c1", "c"), ("c2", "c"), ("d1", "d")]
-    await store(stack, *(event("kadr.thing", key, name.encode()) for name, key in names))
+    await store(db, *(event("kadr.thing", key, name.encode()) for name, key in names))
     bus.wrong = {"huge": MessageSizeTooLargeError("over"), "c1": PolicyViolationError()}
     while await relay_once(db, bus, batch=2):
         pass
@@ -96,21 +109,21 @@ async def test_an_event_that_fails_alone_holds_up_only_its_own_record(stack: Sta
     assert bus.sent == ["a1", "b2", "d1", "c1", "c2"]
 
 
-async def test_nothing_is_lost_or_sent_twice_while_kafka_is_away(stack: Stack) -> None:
-    db, bus = stack.app.state.sessionmaker, Bus()
-    await store(stack, *(event("kadr.thing", n[0], n.encode()) for n in ("a1", "a2", "b1")))
+async def test_nothing_is_lost_or_sent_twice_while_kafka_is_away(db: RelayDB) -> None:
+    bus = Bus()
+    await store(db, *(event("kadr.thing", n[0], n.encode()) for n in ("a1", "a2", "b1")))
     bus.wrong = {"a2": KafkaTimeoutError()}
     assert await relay_once(db, bus) == 1
     bus.wrong = {"all": KafkaConnectionError()}
     assert await relay_once(db, bus) == 0
-    assert len(await waiting(stack, Outbox)) == 2
+    assert len(await waiting(db, Outbox)) == 2
     bus.wrong = {}
     assert await relay_once(db, bus) == 2
     assert bus.sent == ["a1", "a2", "b1"]
 
 
-async def test_audit_entries_wait_for_core_and_a_refused_one_blocks_nobody(stack: Stack) -> None:
-    db, core = stack.app.state.sessionmaker, Core()
+async def test_audit_entries_wait_for_core_and_a_refused_one_blocks_nobody(db: RelayDB) -> None:
+    core = Core()
     orgs = ["org_gone", "org_none", "org_odd", "org_failing", "org_here", "org_failing"]
     entries = [
         AuditEvent(
@@ -125,12 +138,12 @@ async def test_audit_entries_wait_for_core_and_a_refused_one_blocks_nobody(stack
         for org in orgs
     ]
     ids = [entry.id for entry in entries]
-    await store(stack, *entries)
+    await store(db, *entries)
     async with core.client() as platform:
         for outage in (httpx.ReadTimeout("slow"), 502, 503):
             core.down = outage
             assert await forward_audit_once(db, platform) == 0
-        assert sorted(await waiting(stack, AuditEvent)) == sorted(ids)
+        assert sorted(await waiting(db, AuditEvent)) == sorted(ids)
         core.down = None
     async with core.client() as platform:
         core.sign_in = 400
@@ -139,15 +152,15 @@ async def test_audit_entries_wait_for_core_and_a_refused_one_blocks_nobody(stack
         core.org_status = {"org_gone": 403, "org_none": 404, "org_odd": 422, "org_failing": 500}
         while await forward_audit_once(db, platform, batch=1):
             pass
-        assert len(await waiting(stack, AuditEvent)) == 2
+        assert len(await waiting(db, AuditEvent)) == 2
         assert core.taken == [("org_here", ids[4])]
         core.org_status = {}
         assert await forward_audit_once(db, platform) == 2
         assert [key for _, key in core.taken] == [ids[4], ids[3], ids[5]]
 
 
-async def test_a_notification_core_refuses_blocks_nobody(stack: Stack) -> None:
-    db, core = stack.app.state.sessionmaker, Core()
+async def test_a_notification_core_refuses_blocks_nobody(db: RelayDB) -> None:
+    core = Core()
 
     def told(org: str) -> Outbox:
         data = {"user_ids": ["usr_1"], "kind": "hired", "title": "Hired"}
@@ -163,7 +176,7 @@ async def test_a_notification_core_refuses_blocks_nobody(stack: Stack) -> None:
         )
 
     broken = event(NOTIFICATIONS_TOPIC, "hired", json.dumps({"no": "event"}).encode())
-    await store(stack, told("org_gone"), broken, told("org_here"))
+    await store(db, told("org_gone"), broken, told("org_here"))
     async with core.client() as platform:
         router = NotificationRouter(Bus(), platform, "http://kadr")
         core.down = 503
@@ -171,7 +184,7 @@ async def test_a_notification_core_refuses_blocks_nobody(stack: Stack) -> None:
         core.down, core.org_status = None, {"org_gone": 403}
         assert await relay_once(db, router) == 2
         assert [org for org, _ in core.taken] == ["org_here"]
-        assert await waiting(stack, Outbox) == [broken.id]
+        assert await waiting(db, Outbox) == [broken.id]
     async with system_session(db) as session:
         await session.execute(
             update(Outbox).where(Outbox.id == broken.id).values(published_at=broken.created_at)
@@ -179,9 +192,9 @@ async def test_a_notification_core_refuses_blocks_nobody(stack: Stack) -> None:
 
 
 async def test_one_company_without_kadr_does_not_hold_up_the_hires_of_others(
-    stack: Stack, monkeypatch: pytest.MonkeyPatch
+    db: RelayDB, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    db, core = stack.app.state.sessionmaker, Core()
+    core = Core()
 
     async def send(session: Any, platform: PlatformClient, made: CloudEvent) -> bool:
         await platform.audit(
@@ -194,20 +207,19 @@ async def test_one_company_without_kadr_does_not_hold_up_the_hires_of_others(
     for org in ("org_gone", "org_here"):
         made = CloudEvent(source="kadr", type=f"{HIRES_TOPIC}.record", tenantid=org, data={})
         rows.append(event(HIRES_TOPIC, f"app_{org}", made.to_bytes(), org))
-    await store(stack, *rows)
+    await store(db, *rows)
     async with core.client() as platform:
         core.down = 503
         assert not await record_hires_once(db, platform)
-        assert len(await waiting(stack, Outbox)) == 2
+        assert len(await waiting(db, Outbox)) == 2
         core.down, core.org_status = None, {"org_gone": 403}
         assert await record_hires_once(db, platform)
         assert [org for org, _ in core.taken] == ["org_here"]
-        assert await waiting(stack, Outbox) == []
+        assert await waiting(db, Outbox) == []
 
 
-async def test_a_screening_is_counted_once_even_when_core_was_away(stack: Stack) -> None:
-    core, db = Core(), stack.app.state.sessionmaker
-    await store(stack)
+async def test_a_screening_is_counted_once_even_when_core_was_away(db: RelayDB) -> None:
+    core = Core()
     async with core.client() as platform:
         await report_usage_once(db, platform)
         core.taken.clear()
@@ -218,16 +230,14 @@ async def test_a_screening_is_counted_once_even_when_core_was_away(stack: Stack)
                 )
         core.down = 503
         assert await report_usage_once(db, platform) == 0
-        assert len(await waiting(stack, Outbox)) == 1
+        assert len(await waiting(db, Outbox)) == 1
         core.down = None
         assert await report_usage_once(db, platform) == 1
         assert await report_usage_once(db, platform) == 0
     assert core.taken == [("org_use", "screen:a:1")]
 
 
-async def test_duplicate_attempt_returns_only_the_extra_reservation(stack: Stack) -> None:
-    db = stack.app.state.sessionmaker
-    await store(stack)
+async def test_duplicate_attempt_returns_only_the_extra_reservation(db: RelayDB) -> None:
     core = Core()
     async with core.client() as platform:
         await report_usage_once(db, platform)
@@ -269,10 +279,9 @@ async def test_duplicate_attempt_returns_only_the_extra_reservation(stack: Stack
 
 
 async def test_expired_screening_hold_needs_review_and_does_not_block_later_usage(
-    stack: Stack,
+    db: RelayDB,
 ) -> None:
-    db, core = stack.app.state.sessionmaker, Core()
-    await store(stack)
+    core = Core()
     async with core.client() as platform:
         await report_usage_once(db, platform)
         core.taken.clear()

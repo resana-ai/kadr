@@ -592,9 +592,9 @@ async def test_the_copilot_page_opens_from_every_product(stack: Stack) -> None:
     assert page.status_code == 200, page.text[:300]
     assert "Opened from Pazira" in page.text
     assert "Who starts this month?</textarea>" in page.text
-    assert page.text.index("Who starts this month? Show their onboarding status") < page.text.index(
-        "Open a senior backend developer role"
-    )
+    assert page.text.index(
+        "Who starts this month, and what is still missing for them?"
+    ) < page.text.index("Create a senior backend developer job in Tehran")
     plain = await browser.get("/copilot?lang=fa")
     assert plain.status_code == 200
     assert "باز شده از" not in plain.text

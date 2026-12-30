@@ -8,8 +8,11 @@ from typing import Any
 
 import pytest
 from api_harness import Factory, Stack
+from sqlalchemy import func, select
 from test_mcp import _agent
 
+from kadr_api.db import system_session
+from kadr_api.models import JobPosting
 from kadr_common.platform import PlatformError
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration]
@@ -219,6 +222,18 @@ async def test_missing_criteria_do_not_lose_the_text(
 async def test_publishing_waits_for_no_model(
     stack: Stack, factory: Factory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    cutoff = datetime.now(UTC)
+    model(stack, monkeypatch, fails)
+    pending = select(func.count()).select_from(JobPosting).where(JobPosting.text_due_at <= cutoff)
+    previous: int | None = None
+    while True:
+        async with system_session(stack.app.state.sessionmaker) as session:
+            remaining = await session.scalar(pending)
+        if not remaining:
+            break
+        assert previous is None or remaining < previous
+        previous = remaining
+        await stack.run_job("posting_texts", cutoff)
     job = await factory.open_job(title="Board Text Role")
     asked = model(stack, monkeypatch, silent)
     sara = await stack.as_user("sara")
