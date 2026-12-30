@@ -7,6 +7,8 @@ on:
       - packages/ui/**
       - docs/diagrams/**
       - e2e/tests/demo.spec.ts
+      - e2e/tests/support.ts
+      - .github/workflows/docs.yml
       - scripts/seed_demo.py
   workflow_dispatch:
 
@@ -41,17 +43,24 @@ jobs:
         run: |
           docker buildx bake -f docker-bake.hcl --set '*.platform=linux/amd64' --set '*.output=type=docker' --set '*.cache-from=type=gha'
           docker compose up --no-build --detach --wait
-          uv run python scripts/seed_demo.py --mailpit http://localhost:8025
+          make seed MAILPIT=http://localhost:8025
       - run: pnpm --filter @kadr/e2e exec playwright install --with-deps chromium
       - name: Screenshots and demo videos
         run: pnpm --filter @kadr/e2e exec playwright test --project=demo
       - name: GIF and MP4 from the demo videos
         run: docs/make-gifs.sh
+      - name: Upload rendered screens, diagrams and videos for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kadr-product-media
+          path: docs/media/
+          if-no-files-found: error
       - name: Open a pull request with the refreshed media
+        if: vars.RESANA_MEDIA_PULL_REQUESTS == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- docs/media; then exit 0; fi
+          if [[ -z "$(git status --porcelain -- docs/media)" ]]; then exit 0; fi
           branch="docs/media-${{ github.run_id }}"
           git config user.name "kadr-docs-bot"
           git config user.email "kadr-docs-bot@users.noreply.github.com"
