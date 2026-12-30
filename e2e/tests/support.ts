@@ -45,11 +45,15 @@ export async function waitForMail(to: string, timeoutMs = 120_000, contains = ""
 
 export async function signInToKadr(page: Page): Promise<void> {
   await page.goto(`${urls.web}/signin`);
-  await page.getByRole("link", { name: "Sign in with Resana" }).click();
+  const intro = page.getByRole("region").filter({ has: page.getByRole("heading", { level: 1 }) });
+  await intro.getByRole("link", { name: "Sign in with Resana", exact: true }).click();
   await page.locator("#email").fill(owner.email);
   await page.locator("#password").fill(owner.password);
   await page.locator("form[action='/signin'] button[type=submit]").click();
   const allow = page.locator("button[name=decision][value=allow]");
-  if (await allow.isVisible({ timeout: 5_000 }).catch(() => false)) await allow.click();
-  await page.waitForURL((url) => url.origin === new URL(urls.web).origin && !url.pathname.includes("signin"));
+  const returned = (url: URL) =>
+    url.origin === new URL(urls.web).origin && !url.pathname.includes("signin") && !url.pathname.startsWith("/api/auth/");
+  await expect.poll(async () => returned(new URL(page.url())) || (await allow.isVisible())).toBe(true);
+  if (!returned(new URL(page.url()))) await allow.click();
+  await page.waitForURL(returned);
 }

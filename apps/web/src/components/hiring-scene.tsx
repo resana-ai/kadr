@@ -427,14 +427,14 @@ export function HiringScene({ brand, controls, cta, resources, locale, market, c
           </nav>
         </header>
         <div className={styles.hero}>
-          <div className={styles.intro}>
-            <h1>{heading}</h1>
+          <section className={styles.intro} aria-labelledby="hiring-intro">
+            <h1 id="hiring-intro">{heading}</h1>
             <p>{body}</p>
             <div className={styles.cta}>
               {cta}
               <small>{hint}</small>
             </div>
-          </div>
+          </section>
           <div>
             <div className={styles.art} data-running={running} ref={container}>
               <Illustration active={active} onHover={setHover} onPress={toggle}>
