@@ -38,6 +38,8 @@ def test_pipe_and_private_file_match(tmp_path: Path, capsys: pytest.CaptureFixtu
     stream = capsys.readouterr()
     assert not stream.err
     assert not list(tmp_path.iterdir())
+    main(["flux", *ARGS[:-2], "--values-ref", ARGS[-1]])
+    assert capsys.readouterr().out == stream.out
     resource = json.loads(stream.out)
     assert resource["kind"] == "HelmRelease"
     assert resource["metadata"] == {"name": CHART, "namespace": "review"}
