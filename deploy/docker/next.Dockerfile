@@ -16,7 +16,7 @@ COPY packages/ts-config/package.json packages/ts-config/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     --mount=type=secret,id=ca,required=false \
     if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
-    pnpm install --frozen-lockfile --filter "@kadr/${APP}..."
+    pnpm install --frozen-lockfile
 
 FROM deps AS build
 ARG APP=web
@@ -30,6 +30,8 @@ ARG FORI_WEB_URL
 RUN pnpm --filter "@kadr/${APP}" build
 
 FROM ${MIRROR}/library/node:${NODE_VERSION}-alpine AS runtime
+# Refresh BusyBox and its matching applets without changing the Node runtime.
+RUN apk add --no-cache --upgrade 'busybox>=1.38.0-r12'
 ARG APP=web
 ARG PORT=3000
 ARG VERSION=dev
