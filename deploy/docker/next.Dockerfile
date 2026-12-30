@@ -4,7 +4,7 @@ ARG MIRROR=docker.io
 FROM ${MIRROR}/library/node:${NODE_VERSION}-alpine AS base
 RUN --mount=type=secret,id=ca,required=false \
     if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca SSL_CERT_FILE=/run/secrets/ca; fi && \
-    apk add --no-cache libc6-compat && npm install --global pnpm@10.28.0
+    apk add --no-cache 'gcompat=~1.1.0' && npm install --global pnpm@10.28.0
 WORKDIR /repo
 
 FROM base AS deps
@@ -30,7 +30,6 @@ ARG FORI_WEB_URL
 RUN pnpm --filter "@kadr/${APP}" build
 
 FROM ${MIRROR}/library/node:${NODE_VERSION}-alpine AS runtime
-# Refresh BusyBox and its matching applets without changing the Node runtime.
 RUN apk add --no-cache --upgrade 'busybox>=1.38.0-r12'
 ARG APP=web
 ARG PORT=3000

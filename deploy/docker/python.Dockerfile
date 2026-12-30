@@ -57,8 +57,9 @@ RUN --mount=type=secret,id=ca,required=false \
         printf 'Acquire::https::CaInfo "/run/secrets/ca";\n' > /etc/apt/apt.conf.d/99ca; \
       fi && \
       apt-get update && \
-      apt-get install --yes --no-install-recommends ${APT_PACKAGES} && \
-      rm -rf /var/lib/apt/lists/* /etc/apt/apt.conf.d/99ca; \
+      printf '%s\n' "${APT_PACKAGES}" > /tmp/resana-packages && \
+      xargs -r -a /tmp/resana-packages apt-get install --yes --no-install-recommends -- && \
+      rm -rf /var/lib/apt/lists/* /etc/apt/apt.conf.d/99ca /tmp/resana-packages; \
     fi && \
     rm -rf /usr/local/lib/python3*/site-packages/pip /usr/local/lib/python3*/site-packages/pip-* \
       /usr/local/lib/python3*/ensurepip /usr/local/bin/pip* && \
