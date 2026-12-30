@@ -31,8 +31,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked --all-packages
-      - name: OCR engine for scanned résumés
-        run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-fas fonts-dejavu-core fonts-freefont-ttf
+      - name: OCR engine and PDF rendering libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-fas fonts-dejavu-core fonts-freefont-ttf libharfbuzz-subset0
       - name: Lint and format
         run: |
           uv run ruff check .
