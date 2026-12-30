@@ -135,8 +135,8 @@ export default async function CandidatePage({ params }: { params: Params }) {
               <ul className="divide-y divide-line">
                 {candidate.applications.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-bold">{locale === "en" ? a.job_title_en || a.job_title : a.job_title}</p>
+                    <div className="min-w-0 flex-[1_0_100%] sm:flex-[1_1_15rem]">
+                      <p className="font-bold [overflow-wrap:anywhere]">{locale === "en" ? a.job_title_en || a.job_title : a.job_title}</p>
                       <p className="mt-0.5 text-sm text-muted">
                         {stageName({ name: a.stage, name_en: a.stage_en }, locale)} · {t("appliedOn", { date: formatDate(a.applied_at, locale) })}
                       </p>
@@ -224,6 +224,9 @@ export default async function CandidatePage({ params }: { params: Params }) {
           <Card>
             <CardHeader title={t("contact")} icon={<Mail className="size-4" strokeWidth={1.75} />} />
             <CardBody className="flex flex-col gap-3 text-sm">
+              {!checkEmail && !checkPhone && !candidate.emails.length && !candidate.phones.length && !candidate.links.length ? (
+                <p className="text-muted">{t("noContactAvailable")}</p>
+              ) : null}
               <div id="contact-review" className="scroll-mt-24" hidden={!checkEmail && !checkPhone}>
                 {checkEmail || checkPhone ? (
                   <a href="#applications" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">

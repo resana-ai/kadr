@@ -11,7 +11,7 @@ import { useToast } from "@resana/ui/toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, Columns3, Download, Filter, Flag, Keyboard, List, Lock, Search, Sparkles, ThumbsUp } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApplicationPanel } from "@/components/application/application-panel";
 import { HireDialog } from "@/components/application/hire-dialog";
 import { RejectDialog } from "@/components/application/reject-dialog";
@@ -46,7 +46,6 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
   const [bands, setBands] = useState<string[]>([]);
   const [reviewOnly, setReviewOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(openApplication ?? null);
-  const [focus, setFocus] = useState<{ col: number; row: number }>({ col: 0, row: 0 });
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Card | null>(null);
@@ -165,43 +164,38 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
     [stages, optimistic, toast, t, common, reload, locale],
   );
 
-  const current = columns[focus.col]?.cards[focus.row];
+  function registerCard(id: string, node: HTMLButtonElement | null) {
+    if (node) refs.current.set(id, node);
+    else refs.current.delete(id);
+  }
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || openId || rejecting || hiring || moveMenu) return;
+  function onCardKey(event: KeyboardEvent<HTMLButtonElement>, card: Card, row: number, col?: number) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+    if (openId || rejecting || hiring || moveMenu || help) return;
+    const key = event.key;
+    if (key === "ArrowDown" || key === "j" || key === "ArrowUp" || key === "k") {
+      const cards = col === undefined ? visible : columns[col]?.cards;
+      const next = cards?.[row + (key === "j" || key === "ArrowDown" ? 1 : -1)];
+      if (next) refs.current.get(next.id)?.focus();
+    } else if (col !== undefined && ["ArrowLeft", "ArrowRight", "h", "l"].includes(key)) {
       const rtl = document.documentElement.dir === "rtl";
-      const keys: Record<string, () => void> = {
-        j: () => setFocus((f) => ({ ...f, row: Math.min(f.row + 1, (columns[f.col]?.cards.length ?? 1) - 1) })),
-        ArrowDown: () => setFocus((f) => ({ ...f, row: Math.min(f.row + 1, (columns[f.col]?.cards.length ?? 1) - 1) })),
-        k: () => setFocus((f) => ({ ...f, row: Math.max(f.row - 1, 0) })),
-        ArrowUp: () => setFocus((f) => ({ ...f, row: Math.max(f.row - 1, 0) })),
-        h: () => setFocus((f) => ({ col: Math.min(Math.max(f.col + (rtl ? 1 : -1), 0), columns.length - 1), row: 0 })),
-        l: () => setFocus((f) => ({ col: Math.min(Math.max(f.col + (rtl ? -1 : 1), 0), columns.length - 1), row: 0 })),
-        ArrowLeft: () => setFocus((f) => ({ col: Math.min(Math.max(f.col + (rtl ? 1 : -1), 0), columns.length - 1), row: 0 })),
-        ArrowRight: () => setFocus((f) => ({ col: Math.min(Math.max(f.col + (rtl ? -1 : 1), 0), columns.length - 1), row: 0 })),
-        Enter: () => current && setOpenId(current.id),
-        o: () => current && setOpenId(current.id),
-        m: () => current && setMoveMenu(current),
-        r: () => current && setRejecting(current),
-        x: () => current && toggle(current.id),
-        Escape: () => setPicked([]),
-        "?": () => setHelp(true),
-      };
-      const fn = keys[event.key];
-      if (fn) {
-        event.preventDefault();
-        fn();
+      const step = (key === "ArrowLeft" || key === "h") === rtl ? 1 : -1;
+      for (let index = col + step; index >= 0 && index < columns.length; index += step) {
+        const next = columns[index]?.cards[0];
+        if (next) {
+          refs.current.get(next.id)?.focus();
+          break;
+        }
       }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [columns, current, openId, rejecting, hiring, moveMenu, toggle]);
-
-  useEffect(() => {
-    if (current) refs.current.get(current.id)?.focus({ preventScroll: false });
-  }, [current]);
+    } else if (key === "o") setOpenId(card.id);
+    else if (key === "m" && job.capabilities.move) setMoveMenu(card);
+    else if (key === "r" && job.capabilities.move) setRejecting(card);
+    else if (key === "x" && job.capabilities.move) toggle(card.id);
+    else if (key === "Escape") setPicked([]);
+    else if (key === "?") setHelp(true);
+    else return;
+    event.preventDefault();
+  }
 
   const total = data.cards.filter((c) => c.status === "active").length;
   const filters: ViewFilters = { q, bands, review_only: reviewOnly, view };
@@ -338,15 +332,11 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
                 </header>
                 <ul className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-3" aria-label={stageName(stage, locale)}>
                   {cards.map((card, rowIndex) => {
-                    const focused = focus.col === colIndex && focus.row === rowIndex;
                     const checked = selected.includes(card.id);
                     return (
                       <li key={card.id} className="group/card relative">
                         <button
-                          ref={(node) => {
-                            if (node) refs.current.set(card.id, node);
-                            else refs.current.delete(card.id);
-                          }}
+                          ref={(node) => registerCard(card.id, node)}
                           type="button"
                           draggable={job.capabilities.move}
                           onDragStart={(e) => {
@@ -358,13 +348,13 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
                             setDragging(null);
                             setOver(null);
                           }}
-                          onFocus={() => setFocus({ col: colIndex, row: rowIndex })}
+                          onKeyDown={(event) => onCardKey(event, card, rowIndex, colIndex)}
                           onClick={() => setOpenId(card.id)}
                           aria-label={t("cardLabel", { name: card.display_name, stage: stageName(stage, locale) })}
                           className={cn(
                             "group flex w-full flex-col gap-2 rounded-xl border bg-surface p-3 text-start shadow-[var(--shadow-soft)] transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:border-accent/30",
                             dragging === card.id && "opacity-50",
-                            checked ? "border-accent ring-2 ring-accent/25" : focused ? "border-accent/50" : "border-line",
+                            checked ? "border-accent ring-2 ring-accent/25" : "border-line focus-visible:border-accent/50",
                             card.sla_breached && "border-s-4 border-s-red-copper",
                           )}
                         >
@@ -468,7 +458,7 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {visible.map((card) => (
+              {visible.map((card, rowIndex) => (
                 <tr key={card.id} className={cn("cursor-pointer hover:bg-fg/[0.02]", selected.includes(card.id) && "bg-accent/[0.06]")} onClick={() => setOpenId(card.id)}>
                   {job.capabilities.move ? (
                     <td className="ps-4 py-3" onClick={(e) => e.stopPropagation()}>
@@ -482,7 +472,13 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
                     </td>
                   ) : null}
                   <td className="px-4 py-3">
-                    <button type="button" className="font-semibold hover:underline" onClick={() => setOpenId(card.id)}>
+                    <button
+                      ref={(node) => registerCard(card.id, node)}
+                      type="button"
+                      className="font-semibold hover:underline"
+                      onKeyDown={(event) => onCardKey(event, card, rowIndex)}
+                      onClick={() => setOpenId(card.id)}
+                    >
                       {card.display_name}
                     </button>
                     {card.headline ? <p className="text-xs text-muted">{card.headline}</p> : null}

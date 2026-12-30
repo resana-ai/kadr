@@ -1022,6 +1022,7 @@
     },
     "applicationsTitle": "درخواست‌ها",
     "appliedOn": "درخواست در {date}",
+    "noContactAvailable": "اطلاعات تماس برای شما در دسترس نیست.",
     "openInPipeline": "باز کردن در فرایند جذب",
     "noApplications": "درخواستی نیست که اجازه‌ی دیدنش را داشته باشید.",
     "files": "فایل‌ها",
