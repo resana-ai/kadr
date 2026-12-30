@@ -3,3 +3,5 @@ d3fca32b339694d8391acb8d78727d10dc9ac3b3:apps/api/tests/integration/test_platfor
 d3fca32b339694d8391acb8d78727d10dc9ac3b3:apps/api/tests/integration/test_platform_account.py:generic-api-key:185
 # Idempotency key for replaying the same job in a test session
 b1d2988ee59aefb2fe05499876ec99205ccfc6cf:apps/api/tests/integration/test_http_receipts.py:generic-api-key:135
+# Verified SHA-256 of docs/guide/badges/fastapi.svg in the reviewed image manifest
+8fff6d73e5f463dd016878570b417bde9cdb75a2:.github/readme-images.json:generic-api-key:7
