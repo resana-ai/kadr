@@ -1,5 +1,4 @@
 import logging
-import sys
 from collections.abc import MutableMapping
 from typing import Any
 
@@ -64,7 +63,7 @@ def setup_logging(service: str, level: str = "INFO", *, json: bool = True) -> No
         wrapper_class=structlog.make_filtering_bound_logger(
             getattr(logging, level.upper(), logging.INFO)
         ),
-        logger_factory=structlog.PrintLoggerFactory(sys.stdout),
+        logger_factory=structlog.PrintLoggerFactory(),
         cache_logger_on_first_use=True,
     )
     structlog.contextvars.bind_contextvars(service=service)
