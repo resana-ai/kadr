@@ -1,12 +1,9 @@
-"""Run the real Flux CLI with only local, synthetic names and no cloud tools."""
-
 from __future__ import annotations
 
 import json
 import os
+import runpy
 import stat
-import subprocess
-import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -26,23 +23,22 @@ ARGS = [
 ]
 
 
-def run(folder: Path, *options: str) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(  # noqa: S603
-        [sys.executable, "-I", "-B", str(CLOUD / "run.py"), "flux", *options],
-        cwd=folder,
-        capture_output=True,
-        env={"PATH": "", "KUBECONFIG": str(folder / "absent")},
-        check=False,
-        timeout=15,
-    )
+main = runpy.run_path(str(CLOUD / "run.py"))["main"]
 
 
-def test_pipe_and_private_file_match(tmp_path: Path) -> None:
-    stream = run(tmp_path, *ARGS)
-    assert stream.returncode == 0
-    assert not stream.stderr
+@pytest.fixture(autouse=True)
+def isolated_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setenv("KUBECONFIG", str(tmp_path / "absent"))
+
+
+def test_pipe_and_private_file_match(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    main(["flux", *ARGS])
+    stream = capsys.readouterr()
+    assert not stream.err
     assert not list(tmp_path.iterdir())
-    resource = json.loads(stream.stdout)
+    resource = json.loads(stream.out)
     assert resource["kind"] == "HelmRelease"
     assert resource["metadata"] == {"name": CHART, "namespace": "review"}
     spec = resource["spec"]
@@ -56,24 +52,21 @@ def test_pipe_and_private_file_match(tmp_path: Path) -> None:
     assert "values" not in spec
 
     target = tmp_path / "release review.json"
-    saved = run(tmp_path, *ARGS, "--output", target.name)
-    assert saved.returncode == 0
-    assert not saved.stdout
-    assert not saved.stderr
-    assert target.read_bytes() == stream.stdout
+    main(["flux", *ARGS, "--output", target.name])
+    assert capsys.readouterr() == ("", "")
+    assert target.read_bytes() == stream.out.encode()
     if os.name == "posix":
         assert stat.S_IMODE(target.stat().st_mode) == 0o600
     assert list(tmp_path.iterdir()) == [target]
 
 
-def test_existing_paths_are_preserved(tmp_path: Path) -> None:
+def test_existing_paths_are_preserved(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     current = tmp_path / "release.json"
     current.write_bytes(b"previous version")
     for path in (current, tmp_path, tmp_path / "missing" / "new.json"):
-        result = run(tmp_path, *ARGS, "--output", str(path))
-        assert result.returncode != 0
-        assert not result.stdout
-        assert b"Traceback" not in result.stderr
+        with pytest.raises(SystemExit, match=r"already exists|writable directory"):
+            main(["flux", *ARGS, "--output", str(path)])
+        assert capsys.readouterr() == ("", "")
         assert current.read_bytes() == b"previous version"
         assert list(tmp_path.iterdir()) == [current]
 
@@ -83,35 +76,51 @@ def test_refuses_both_link_types(tmp_path: Path) -> None:
     actual = tmp_path / "actual.json"
     pointer = tmp_path / "release.json"
     pointer.symlink_to(actual)
-    assert run(tmp_path, *ARGS, "--output", pointer.name).returncode != 0
+    with pytest.raises(SystemExit, match="already exists"):
+        main(["flux", *ARGS, "--output", pointer.name])
     assert pointer.is_symlink()
     assert not actual.exists()
     actual.write_bytes(b"existing")
-    assert run(tmp_path, *ARGS, "--output", pointer.name).returncode != 0
+    with pytest.raises(SystemExit, match="already exists"):
+        main(["flux", *ARGS, "--output", pointer.name])
     assert pointer.is_symlink()
     assert actual.read_bytes() == b"existing"
 
 
 def test_only_one_creator_wins(tmp_path: Path) -> None:
     target = tmp_path / "release.json"
+
+    def create(reference: str) -> str | None:
+        try:
+            main(["flux", *ARGS[:-1], reference, "--output", target.name])
+        except SystemExit as exc:
+            if "already exists" not in str(exc):
+                raise
+            return None
+        return reference
+
     with ThreadPoolExecutor(max_workers=2) as pool:
-        one = pool.submit(run, tmp_path, *ARGS[:-1], "first", "--output", target.name)
-        two = pool.submit(run, tmp_path, *ARGS[:-1], "second", "--output", target.name)
-    first, second = one.result(), two.result()
-    assert (first.returncode == 0) != (second.returncode == 0)
-    winner = "first" if first.returncode == 0 else "second"
+        results = list(pool.map(create, ("first", "second")))
+    assert results.count(None) == 1
+    winner = next(v for v in results if v is not None)
     assert json.loads(target.read_bytes())["spec"]["valuesFrom"][0]["name"] == winner
     assert list(tmp_path.iterdir()) == [target]
 
 
-def test_invalid_reference_never_emitted(tmp_path: Path) -> None:
+def test_invalid_reference_never_emitted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     invalid = "ignored/invalid"
-    rejected = run(tmp_path, *ARGS[:-1], invalid, "--output", "new.json")
-    assert rejected.returncode == 2
-    assert not rejected.stdout
-    assert invalid.encode() not in rejected.stderr
+    with pytest.raises(SystemExit) as rejected:
+        main(["flux", *ARGS[:-1], invalid, "--output", "new.json"])
+    assert rejected.value.code == 2
+    output = capsys.readouterr()
+    assert not output.out
+    assert invalid not in output.err
     assert not list(tmp_path.iterdir())
-    help_text = run(tmp_path, "--help")
-    assert help_text.returncode == 0
-    assert b"--values-secret SECRET_NAME" in help_text.stdout
-    assert b"--output FILE" in help_text.stdout
+    with pytest.raises(SystemExit) as help_text:
+        main(["flux", "--help"])
+    assert help_text.value.code == 0
+    text = capsys.readouterr().out
+    assert "--values-secret SECRET_NAME" in text
+    assert "--output FILE" in text

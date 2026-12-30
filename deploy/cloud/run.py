@@ -237,8 +237,6 @@ def flux(args: argparse.Namespace) -> None:
         print(content)
         return
 
-    # Publish the complete file in one step. A hard link cannot replace a file or
-    # a dangling symlink, even when two processes choose the same destination.
     try:
         target = args.output.expanduser()
         with tempfile.TemporaryDirectory(prefix=".resana-flux-", dir=target.parent) as folder:
@@ -254,8 +252,7 @@ def flux(args: argparse.Namespace) -> None:
         raise SystemExit("Choose a writable directory that supports hard links.") from None
 
 
-def main() -> None:
-    os.umask(0o077)
+def main(argv: list[str] | None = None) -> None:
     cli = argparse.ArgumentParser(
         description="Preview one product, stage its release or create a Flux HelmRelease."
     )
@@ -294,7 +291,7 @@ def main() -> None:
         metavar="FILE",
         help="Create a new private manifest (0600) without overwriting. Omit to print JSON.",
     )
-    args = cli.parse_args()
+    args = cli.parse_args(argv)
     if args.action == "flux":
         flux(args)
     elif args.action == "prepare":
@@ -305,4 +302,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    os.umask(0o077)
     main()

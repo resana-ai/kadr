@@ -51,7 +51,6 @@ def capture(*args: str, env: dict[str, str] | None = None) -> str:
 
 
 def read_index(reference: str) -> str:
-    """Allow GHCR time to serve a newly pushed index at the original digest."""
     command = ("docker", "buildx", "imagetools", "inspect", "--raw", reference)
     for delay in (2, 4, 8, 16, 30):
         try:
