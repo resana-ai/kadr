@@ -61,6 +61,7 @@ ignore = [
 "apps/platform/tests/unit/test_tracing_off.py" = ["S603"]
 "packages/py-common/src/kadr_common/cron.py" = ["S108", "S603"]
 "scripts/**" = ["T201", "S603", "S607"]
+".github/scripts/release.py" = ["S603"]
 "docs/diagrams/**" = ["S310"]
 "deploy/cloud/run.py" = ["S603"]
 

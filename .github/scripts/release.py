@@ -26,10 +26,22 @@ def version_of(tag: str) -> str:
     return tag[1:]
 
 
+def is_plan(args: tuple[str, ...]) -> bool:
+    if args[-1:] != ("--print",) or "--push" in args:
+        return False
+    prefix = (*bake_command(), "--file", "docker-bake.hcl")
+    return args[: len(prefix)] == prefix
+
+
 def capture(*args: str, env: dict[str, str] | None = None) -> str:
-    result = subprocess.run(
-        args, stdout=subprocess.PIPE, text=True, env=env
+    require(
+        args[:3] == ("git", "rev-parse", "--verify")
+        or args[:2] in {("helm", "lint"), ("helm", "package"), ("helm", "template")}
+        or args[:5] == ("docker", "buildx", "imagetools", "inspect", "--raw")
+        or is_plan(args),
+        "Unexpected release command",
     )
+    result = subprocess.run(args, stdout=subprocess.PIPE, text=True, env=env)
     if result.returncode:
         if args[:2] == ("helm", "lint"):
             raise RuntimeError(result.stdout.strip())
@@ -64,7 +76,18 @@ def routed_name(root: str, chart: str, target: str) -> str:
 
 
 def bake_command() -> list[str]:
-    return [os.environ["BUILDX"], "bake"] if os.getenv("BUILDX") else ["docker", "buildx", "bake"]
+    selected = os.getenv("BUILDX")
+    if not selected:
+        return ["docker", "buildx", "bake"]
+    for tool in ("buildx", "docker-buildx"):
+        resolved = shutil.which(tool)
+        if not resolved or not Path(resolved).is_absolute():
+            continue
+        if selected == tool or (
+            Path(selected).is_absolute() and Path(selected).resolve() == Path(resolved).resolve()
+        ):
+            return [resolved, "bake"]
+    raise ValueError("BUILDX must match buildx or docker-buildx on PATH")
 
 
 class Release:
@@ -374,7 +397,9 @@ class Release:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description='Build the GitHub release from the exact Bake targets and the vendored Helm chart.\n\nPreviewing never authenticates to a registry. Publishing accepts only image digests\nfrom this repository, revision and tag. Run from the root of a clean checkout.')
+    parser = argparse.ArgumentParser(
+        description="Build the GitHub release from the exact Bake targets and the vendored Helm chart.\n\nPreviewing never authenticates to a registry. Publishing accepts only image digests\nfrom this repository, revision and tag. Run from the root of a clean checkout."
+    )
     parser.add_argument("action", choices=["preview", "plan", "build", "package"])
     parser.add_argument("--target")
     parser.add_argument("--out", type=Path, default=Path("dist"))
