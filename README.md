@@ -1,14 +1,24 @@
-<p align="center"><img src="apps/web/public/reference/mark.svg" alt="Kadr" width="80" height="80"></p>
+<p align="center"><img src="apps/web/public/reference/mark.svg" alt="Kadr" width="64" height="64"></p>
 
 <h1 align="center">Kadr</h1>
 
-<p align="center"><strong>Follow every application from a private draft to a reviewed offer.</strong></p>
+<p align="center"><strong>From the first application to the final offer</strong></p>
+
+Kadr is an applicant tracking system for teams that want to explain each decision. Draft a role with AI, collect applications and compare the evidence against agreed criteria. Every stage gives the next reviewer a clear starting point.
 
 <p align="center">
-<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="13 feature guides" height="28"></a>
-<a href="docs/guide/en/interfaces.md"><img src="docs/guide/badges/interfaces.svg" alt="281 API operations" height="28"></a>
-<a href="docs/guide/en/agents.md"><img src="docs/guide/badges/agents.svg" alt="2 guided workflows" height="28"></a>
-<a href="docs/guide/en/deployment.md"><img src="docs/guide/badges/kubernetes.svg" alt="9 Kubernetes workloads" height="28"></a>
+<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="13 Guides" height="28"></a>
+<a href="docs/guide/en/interfaces.md#http-operations"><img src="docs/guide/badges/interfaces.svg" alt="281 API" height="28"></a>
+<a href="docs/guide/en/agents.md#registered-workflows"><img src="docs/guide/badges/agents.svg" alt="2 Workflows" height="28"></a>
+<a href="docs/guide/en/interfaces.md#mcp-tools"><img src="docs/guide/badges/tools.svg" alt="130 MCP tools" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-kubernetes"><img src="docs/guide/badges/kubernetes.svg" alt="9 Workloads" height="28"></a>
+</p>
+
+<p align="center">
+<a href="DEVELOPMENT.md"><img src="docs/guide/badges/python.svg" alt="Python" height="28"></a>
+<a href="docs/guide/en/interfaces.md"><img src="docs/guide/badges/fastapi.svg" alt="FastAPI" height="28"></a>
+<a href="docs/architecture/system.json"><img src="docs/guide/badges/postgres.svg" alt="PostgreSQL" height="28"></a>
+<a href="docs/guide/en/index.md"><img src="docs/guide/badges/web.svg" alt="Next.js" height="28"></a>
 </p>
 
 <p align="center">
@@ -24,15 +34,23 @@
 </a>
 </p>
 
-Applicant tracking for professional hiring — jobs, pipeline, interviews, offers.
+**1** [Create a job draft](docs/guide/en/features.md#topic-job-drafts) · **2** [Find applicants and plan follow-up](docs/guide/en/features.md#topic-applicant-inbox) · **3** [Review and compare evidence](docs/guide/en/features.md#topic-screening-review)
 
-[View a static illustration](docs/images/journey.png) · [Open the animated workflow](docs/images/journey.gif)
+### Inside Kadr
+
+Follow every application from a private draft to a reviewed offer. Applicant tracking for professional hiring — jobs, pipeline, interviews, offers.
+
+[![Kadr home in dark mode](docs/images/resana-dark.png)](docs/guide/en/index.md)
 
 ## Start with a real task
 
 ### Hire two support engineers
 
 Hire two support engineers. Draft the opening, add one essential screening question and inspect the form as a candidate. After the first application arrives, compare the evidence with the same criteria used for the next person.
+
+![Kadr workspace in English](docs/images/workspace.png)
+
+### Follow the workflow
 
 <p align="center"><img src="docs/guide/figures/guide-job-drafts.svg" alt="Create a job draft" width="624"></p>
 
@@ -42,14 +60,17 @@ Hire two support engineers. Draft the opening, add one essential screening quest
 | 2 | [Find applicants and plan follow-up](docs/guide/en/features.md#topic-applicant-inbox) | Check whether a transfer already exists before scheduling another follow-up. |
 | 3 | [Review and compare evidence](docs/guide/en/features.md#topic-screening-review) | Compare the recorded evidence with the confirmed criteria. Correct a mismatch in the assessment. |
 
-![Kadr workspace in English](docs/images/workspace.png)
-
 > [!TIP]
 > **The timeline shows the intended person and role.** Reserve screenings against the workspace plan before processing a batch. When an upload is interrupted, inspect the ticket and reservation first. A ZIP may hit the intake service limit earlier than the plan limit.
 
 Free includes 100 AI screenings per month. Team includes 1,000 and costs 39,000,000 IRR a month. Active reservations count against the current allowance. A plan change preserves reservations. ZIP uploads respect the lower of the plan and service limits.
 
 ## AI agents and human review
+
+<p>
+<a href="docs/guide/en/agents.md"><img src="docs/guide/badges/copilot.svg" alt="AI assistant" height="28"></a>
+<a href="docs/guide/en/agents.md#access-and-effects"><img src="docs/guide/badges/permissions.svg" alt="Permissions" height="28"></a>
+</p>
 
 Open Copilot in the relevant account. Try this request against a record you can inspect.
 
@@ -119,6 +140,10 @@ Use the [interface inventory](docs/guide/en/interfaces.md) to identify the opera
 
 ## Install with Docker
 
+<p>
+<a href="docs/guide/en/deployment.md#deploy-docker"><img src="docs/guide/badges/docker.svg" alt="Docker Compose" height="28"></a>
+</p>
+
 Run these commands in a checkout of this repository with Docker, Compose v2 and Make available. Use a disposable database. The development target waits for Compose and then loads sample records. The careers site and recruiter panel are separate web entry points. Set up a test organization before reviewing applicants.
 
 ```bash
@@ -136,6 +161,10 @@ docker compose logs --tail=60 web api careers screening
 [Deployment guide](docs/guide/en/deployment.md) · [First workflow](docs/guide/en/features.md) · [Developer setup](DEVELOPMENT.md)
 
 ## Kubernetes and Helm
+
+<p>
+<a href="docs/guide/en/deployment.md#deploy-kubernetes"><img src="docs/guide/badges/helm.svg" alt="Helm" height="28"></a>
+</p>
 
 <p align="center"><img src="docs/guide/figures/kubernetes.svg" alt="Kadr Helm chart and 9 workloads" width="624"></p>
 
@@ -175,6 +204,10 @@ Compare intake throughput, the screening backlog and outstanding reservations. A
 
 ## Ansible release checks
 
+<p>
+<a href="docs/guide/en/deployment.md#deploy-ansible"><img src="docs/guide/badges/ansible.svg" alt="Ansible" height="28"></a>
+</p>
+
 Use [the release playbook](deploy/ansible/release.yml) from the product checkout. The initial check leaves the cluster unchanged. Prepare an absolute, private values file for your target environment.
 
 ```bash
@@ -189,6 +222,13 @@ ansible-playbook -i localhost, deploy/ansible/release.yml --check
 [Review values, rollout and recovery](docs/guide/en/deployment.md) before enabling an install. Choose a single owner for a release. Check the existing state before switching tools.
 
 ## OpenTofu, Terraform and GitOps
+
+<p>
+<a href="docs/guide/en/deployment.md#deploy-infrastructure"><img src="docs/guide/badges/tofu.svg" alt="OpenTofu" height="28"></a>
+<a href="deploy/cloud/preview/main.tf"><img src="docs/guide/badges/terraform.svg" alt="Terraform" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-vagrant"><img src="docs/guide/badges/vagrant.svg" alt="Vagrant" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-flux"><img src="docs/guide/badges/flux.svg" alt="Flux GitOps" height="28"></a>
+</p>
 
 <p align="center"><img src="docs/guide/figures/infrastructure.svg" alt="OpenTofu, Helm and Terraform" width="624"></p>
 
@@ -210,13 +250,16 @@ The sample chart renders **43 Kubernetes objects** without test hooks. Open the 
 
 ### Verify a release from GitHub and GHCR
 
+<p>
+<a href="docs/releases.md"><img src="docs/guide/badges/ghcr.svg" alt="GHCR" height="28"></a>
+<a href=".github/workflows/release.yml"><img src="docs/guide/badges/signatures.svg" alt="Signatures" height="28"></a>
+</p>
+
 Before rolling out Kadr, match the signed container images to the Helm chart and Git commit. The [release guide](docs/releases.md) lists the image paths, checksums and verification commands.
 
 [Follow the release, VM and GitOps instructions](docs/guide/en/deployment.md) · [Explore the interactive guide](docs/explore.html#infrastructure)
 
 ## Explore the guides
-
-[![Kadr home in dark mode](docs/images/resana-dark.png)](docs/guide/en/index.md)
 
 [![Kadr interactive manual in dark mode](docs/images/manual-dark.png)](docs/explore.html)
 
