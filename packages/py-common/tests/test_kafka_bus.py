@@ -54,9 +54,9 @@ def event(kind: str = "kadr.test.happened", **data: Any) -> CloudEvent:
     return CloudEvent(source="//kadr.test", type=kind, subject="s1", tenantid="org_1", data=data)
 
 
-async def read_all(bootstrap: str, topic: str, expect: int) -> list[bytes]:
+async def dead_letters(bootstrap: str, source: str, expect: int) -> list[bytes]:
     reader = AIOKafkaConsumer(
-        topic,
+        INTERNAL_TOPICS["dead_letters"],
         bootstrap_servers=bootstrap,
         group_id=f"reader-{secrets.token_hex(4)}",
         auto_offset_reset="earliest",
@@ -67,7 +67,12 @@ async def read_all(bootstrap: str, topic: str, expect: int) -> list[bytes]:
         async with asyncio.timeout(30):
             while len(seen) < expect:
                 batch = await reader.getmany(timeout_ms=500)
-                seen.extend(r.value or b"" for records in batch.values() for r in records)
+                seen.extend(
+                    r.value or b""
+                    for records in batch.values()
+                    for r in records
+                    if r.key == source.encode()
+                )
     finally:
         await reader.stop()
     return seen
@@ -112,12 +117,11 @@ async def test_failures_and_garbage_go_to_the_dead_letter_topic(
     topic = f"kadr.fail.{secrets.token_hex(3)}"
     dead = INTERNAL_TOPICS["dead_letters"]
     await ensure_topics(bootstrap, [topic, dead])
-    before = len(await read_all(bootstrap, dead, 0))
     broken = event("kadr.test.broken")
     await publisher.publish(topic, "app_2", broken.to_bytes())
-    await publisher.publish(topic, "app_3", b"not json at all")
+    await publisher.publish(topic, "app_2", b"not json at all")
     marker = event("kadr.test.marker")
-    await publisher.publish(topic, "app_4", marker.to_bytes())
+    await publisher.publish(topic, "app_2", marker.to_bytes())
     attempts: list[str] = []
     done = asyncio.Event()
 
@@ -140,7 +144,8 @@ async def test_failures_and_garbage_go_to_the_dead_letter_topic(
         done,
     )
     assert attempts == [broken.id, broken.id]
-    letters = (await read_all(bootstrap, dead, before + 2))[before:]
+    letters = await dead_letters(bootstrap, topic, 2)
+    assert len(letters) == 2
     assert b"not json at all" in letters
     assert any(CloudEvent.from_bytes(p).id == broken.id for p in letters if p.startswith(b"{"))
 
