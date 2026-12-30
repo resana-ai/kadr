@@ -60,10 +60,26 @@ Hire two support engineers. Draft the opening, add one essential screening quest
 | 2 | [Find applicants and plan follow-up](docs/guide/en/features.md#topic-applicant-inbox) | Check whether a transfer already exists before scheduling another follow-up. |
 | 3 | [Review and compare evidence](docs/guide/en/features.md#topic-screening-review) | Compare the recorded evidence with the confirmed criteria. Correct a mismatch in the assessment. |
 
+**[Follow ten applications across stages, with names hidden during screening.](docs/guide/en/features.md)**
+
+![Follow ten applications across stages, with names hidden during screening.](docs/images/workflow.png)
+
 > [!TIP]
 > **The timeline shows the intended person and role.** Reserve screenings against the workspace plan before processing a batch. When an upload is interrupted, inspect the ticket and reservation first. A ZIP may hit the intake service limit earlier than the plan limit.
 
 Free includes 100 AI screenings per month. Team includes 1,000 and costs 39,000,000 IRR a month. Active reservations count against the current allowance. A plan change preserves reservations. ZIP uploads respect the lower of the plan and service limits.
+
+**[Review an applicant’s résumé, skills and recent role before opening the application.](docs/guide/en/features.md)**
+
+![Review an applicant’s résumé, skills and recent role before opening the application.](docs/images/detail.png)
+
+### Find the person behind an application
+
+Use the candidate directory to find someone who applied to more than one role. Open the relevant application before taking action. Each application has its own history and stage.
+
+**[Find candidates by skill, tag or city.](docs/guide/en/features.md)**
+
+![Find candidates by skill, tag or city.](docs/images/page.png)
 
 ## AI agents and human review
 
@@ -105,6 +121,10 @@ sequenceDiagram
 
 > [!CAUTION]
 > A missing detail in a parsed résumé can change a screening result. Open the source document and record a human decision before declining a candidate.
+
+**[Check the job funnel, screening criteria and hiring team before publishing a role.](docs/guide/en/features.md)**
+
+![Check the job funnel, screening criteria and hiring team before publishing a role.](docs/images/context.png)
 
 ## System design
 
@@ -254,6 +274,8 @@ The sample chart renders **43 Kubernetes objects** without test hooks. Open the 
 <a href="docs/releases.md"><img src="docs/guide/badges/ghcr.svg" alt="GHCR" height="28"></a>
 <a href=".github/workflows/release.yml"><img src="docs/guide/badges/signatures.svg" alt="Signatures" height="28"></a>
 </p>
+
+[Download the release package](https://github.com/resana-ai/kadr/releases) · [Browse GitHub Packages](https://github.com/orgs/resana-ai/packages)
 
 Before rolling out Kadr, match the signed container images to the Helm chart and Git commit. The [release guide](docs/releases.md) lists the image paths, checksums and verification commands.
 
