@@ -43,6 +43,15 @@ export async function waitForMail(to: string, timeoutMs = 120_000, contains = ""
   throw new Error(`no email reached ${to}`);
 }
 
+export const demoRole = "Senior Python Backend Engineer";
+
+export async function chooseDemoRole(page: Page): Promise<void> {
+  const job = page.getByRole("combobox", { name: "Job", exact: true });
+  await job.fill(demoRole);
+  await page.getByRole("option").filter({ hasText: demoRole }).click();
+  await expect(job).toHaveValue(demoRole);
+}
+
 export async function signInToKadr(page: Page): Promise<void> {
   await page.goto(`${urls.web}/signin`);
   const intro = page.getByRole("region").filter({ has: page.getByRole("heading", { level: 1 }) });

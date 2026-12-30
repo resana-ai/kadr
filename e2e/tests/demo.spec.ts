@@ -1,15 +1,39 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { signInToKadr, site, unique, urls } from "./support";
+import { chooseDemoRole, demoRole as role, signInToKadr, site, unique, urls } from "./support";
 
 const media = path.join(import.meta.dirname, "..", "..", "docs", "media");
 const videos = path.join(import.meta.dirname, "..", "test-results", "videos");
 const resume = path.join(import.meta.dirname, "..", "fixtures", "resume.pdf");
-const role = "Senior Python Backend Engineer";
 
 mkdirSync(media, { recursive: true });
 mkdirSync(videos, { recursive: true });
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  try {
+    await signInToKadr(page);
+    const applicants = [
+      ["Leila Mehr", "Backend engineer", "referral"],
+      ["Arman Rad", "Python developer", "manual"],
+      ["Sara Omid", "Data engineer", "email"],
+    ] as const;
+    for (const [name, headline, source] of applicants) {
+      await page.goto(`${urls.web}/quick-add`);
+      await chooseDemoRole(page);
+      await page.getByLabel("Full name").fill(name);
+      await page.getByLabel("Email", { exact: true }).fill(`${unique("demo")}@example.com`);
+      await page.getByLabel("Headline").fill(headline);
+      await page.getByLabel("How did you meet?").selectOption(source);
+      await page.getByLabel("Résumé (optional)").setInputFiles(resume);
+      await page.getByRole("button", { name: "Add candidate" }).click();
+      await expect(page.getByRole("link", { name: "Open in pipeline" })).toBeVisible();
+    }
+  } finally {
+    await page.close();
+  }
+});
 
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
@@ -77,15 +101,21 @@ test.describe("screenshots", () => {
     const id = await openPipeline(page);
     const cards = await page.evaluate(async (job) => {
       const res = await fetch(`/api/kadr/v1/jobs/${job}/applications?limit=100&status=active`);
+      if (!res.ok) throw new Error(`Applications could not be loaded (${res.status})`);
       return ((await res.json()) as { items: { id: string; band: string | null }[] }).items;
     }, id);
     const bands = ["A", "B", "C"];
     const screened = cards.filter((card) => card.band !== null && bands.includes(card.band));
     const onePerBand = bands.flatMap((band) => screened.filter((card) => card.band === band).slice(0, 1));
-    const picked = [...onePerBand, ...screened.filter((card) => !onePerBand.includes(card))].slice(0, 3);
-    test.skip(picked.length < 2, "comparing needs two screened applications");
+    const picked = [
+      ...onePerBand,
+      ...screened.filter((card) => !onePerBand.includes(card)),
+      ...cards.filter((card) => !screened.includes(card)),
+    ].slice(0, 3);
+    expect(picked.length).toBeGreaterThanOrEqual(2);
     await page.goto(`${urls.web}/jobs/${id}/compare?ids=${picked.map((card) => card.id).join(",")}`);
     await expect(page.getByRole("heading", { name: "Compare candidates" })).toBeVisible();
+    await expect(page.getByRole("table").locator('thead th[scope="col"]')).toHaveCount(picked.length + 1);
     await settle(page);
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.setViewportSize({ width: 1280, height });

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, signInToKadr, site, unique, urls, waitForMail } from "./support";
+import { chooseDemoRole, expectAccessible, signInToKadr, site, unique, urls, waitForMail } from "./support";
 
 const resume = path.join(import.meta.dirname, "..", "fixtures", "resume.pdf");
 
@@ -18,6 +18,7 @@ test.describe("recruiter workspace", () => {
     const name = `Quick Add ${unique("e2e").split(".")[1]}`;
     const email = `${unique("quick")}@example.com`;
     await open(page, "/quick-add", "Add a candidate");
+    await chooseDemoRole(page);
     await expectAccessible(page);
     await page.getByLabel("Full name").fill(name);
     await page.getByLabel("Email").fill(email);
@@ -40,6 +41,7 @@ test.describe("recruiter workspace", () => {
     const name = `Message Test ${unique("msg").split(".")[1]}`;
     const email = `${unique("message")}@example.com`;
     await open(page, "/quick-add", "Add a candidate");
+    await chooseDemoRole(page);
     await page.getByLabel("Full name").fill(name);
     await page.getByLabel("Email").fill(email);
     await page.getByRole("button", { name: "Add candidate" }).click();
