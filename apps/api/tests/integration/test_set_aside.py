@@ -53,9 +53,9 @@ async def test_what_is_set_aside_is_found_counted_and_sent_again(stack: Stack) -
     db, bus = stack.app.state.sessionmaker, Bus()
     row = event("kadr.thing", "b", b"huge")
     row_id = row.id
-    await store(stack)
+    await store(db)
     await clean(stack)
-    await store(stack, row)
+    await store(db, row)
     bus.wrong = {"huge": MessageSizeTooLargeError("over")}
     await relay_once(db, bus)
     assert await mark(stack, row_id) == ("entry", False)
@@ -80,9 +80,9 @@ async def test_a_refused_entry_about_a_deletion_rings_as_one(stack: Stack) -> No
         subject="cand_1",
         meta={},
     )
-    await store(stack)
+    await store(db)
     await clean(stack)
-    await store(stack, entry)
+    await store(db, entry)
     async with core.client() as platform:
         await forward_audit_once(db, platform)
     async with system_session(db) as session:
@@ -108,7 +108,7 @@ async def test_an_answer_about_a_persons_data_stays_open_until_core_takes_it(sta
 
     row = event(ANSWERS, "dsr_1", json.dumps({"status": "completed", "summary": {}}).encode(), "")
     row_id = row.id
-    await store(stack, row)
+    await store(db, row)
     client = PlatformClient(
         "http://core/platform/v1",
         client_id="kadr",
@@ -130,7 +130,7 @@ async def test_what_a_worker_could_not_handle_is_kept_and_goes_back_to_that_work
     stack: Stack,
 ) -> None:
     db, bus = stack.app.state.sessionmaker, Bus()
-    await store(stack)
+    await store(db)
     await clean(stack)
     letters: list[tuple[str, str, bytes]] = []
     done: list[tuple[str, str]] = []
@@ -199,7 +199,7 @@ async def test_rows_that_waited_in_the_version_before_are_sent_once(
     stack: Stack, database: dict[str, str]
 ) -> None:
     db, bus = stack.app.state.sessionmaker, Bus()
-    await store(stack)
+    await store(db)
     await clean(stack)
     owner = await asyncpg.connect(database["owner"].replace("+asyncpg", ""))
 
