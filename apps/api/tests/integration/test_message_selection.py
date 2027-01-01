@@ -76,3 +76,66 @@ async def test_bulk_message_counts_only_work_actually_queued(
         messages = (await sara.get(f"/v1/applications/{app}/messages")).json()["items"]
         actual = [m["channel"] for m in messages if m["body"] == "One week to go"]
         assert actual == expected
+
+
+@pytest.mark.parametrize("bulk", [False, True])
+async def test_custom_send_never_borrows_an_unselected_message(
+    stack: Stack, factory: Factory, bulk: bool
+) -> None:
+    job = await factory.open_job(title="Production Coordinator")
+    sara = await stack.as_user("sara")
+    address = "group" if bulk else "direct"
+    applied = await sara.post(
+        f"/v1/jobs/{job['id']}/applications",
+        json={"name": "Dana Blair", "email": f"dana-{address}@example.test"},
+    )
+    assert applied.status_code == 201, applied.text
+    app_id = applied.json()["application_id"]
+    await stack.settle()
+    saved = await sara.post(
+        "/v1/message-templates",
+        json={
+            "kind": "custom",
+            "name": f"Interview reminder ({address})",
+            "channel": "email",
+            "subject": "Interview reminder",
+            "body": "Your interview starts at 10.",
+        },
+    )
+    assert saved.status_code == 201, saved.text
+    route = f"/v1/applications/{app_id}/messages"
+    before = (await sara.get(route)).json()["items"]
+    params = {"kind": "custom", "channels": ["email"]}
+    if bulk:
+        path = "/v1/applications/bulk"
+        batch = {"action": "message", "application_ids": [app_id]}
+        invalid_inputs: list[dict[str, object]] = [
+            {},
+            {"body": ["No"]},
+            {"body": {"txt": "Hi"}},
+            {"template_id": []},
+        ]
+        for invalid in invalid_inputs:
+            empty = await sara.post(path, json={**batch, "params": {**params, **invalid}})
+            assert empty.status_code == 200, empty.text
+            assert empty.json()["succeeded"] == 0
+            assert empty.json()["failed"] == 1
+    else:
+        empty = await sara.post(route, json=params)
+        assert empty.status_code == 422
+    assert (await sara.get(route)).json()["items"] == before
+    text = "We will have an update on Monday."
+    for extra in ({"body": text}, {"template_id": saved.json()["id"]}):
+        payload = {**params, **extra}
+        if bulk:
+            reply = await sara.post(path, json={**batch, "params": payload})
+            assert reply.status_code == 200, reply.text
+            assert reply.json()["succeeded"] == 1
+        else:
+            reply = await sara.post(route, json=payload)
+            assert reply.status_code == 201, reply.text
+    history = (await sara.get(route)).json()["items"]
+    original = {m["id"] for m in before}
+    messages = {m["body"]: m["subject"] for m in history if m["id"] not in original}
+    assert len(history) == len(before) + 2
+    assert messages == {text: None, saved.json()["body"]: saved.json()["subject"]}

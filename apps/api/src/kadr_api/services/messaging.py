@@ -280,6 +280,15 @@ async def message_candidate(
     locale = app.locale or "en"
     body = localized(body, locale)
     subject = localized(subject, locale)
+    if template_id is not None and (not isinstance(template_id, str) or not template_id.strip()):
+        raise ProblemError(422, "validation-error", "choose a message template")
+    if (body is not None and not isinstance(body, str)) or (
+        subject is not None and not isinstance(subject, str)
+    ):
+        raise ProblemError(422, "validation-error", "choose localized message text")
+    use_template = template_id is not None or kind != "custom"
+    if not use_template and (not body or not body.strip()):
+        return []
     emails, phones = await delivery_contacts(
         ctx.session, app.candidate_id, required=require_contact
     )
@@ -298,7 +307,7 @@ async def message_candidate(
         to = (emails[:1] if channel == "email" else phones[:1]) or []
         if not to:
             continue
-        tpl = await find_template(ctx, kind, channel, app.locale or "en", template_id)
+        tpl = await find_template(ctx, kind, channel, locale, template_id) if use_template else None
         raw_body = str(body) if body is not None else (tpl.body if tpl else None)
         if raw_body is None or not raw_body.strip():
             continue
