@@ -5,13 +5,16 @@ import fa from "@/i18n/messages/fa.json";
 
 function flatten(tree: unknown, prefix = ""): Record<string, string> {
   if (tree && typeof tree === "object") {
-    return Object.assign({}, ...Object.entries(tree as Record<string, unknown>).map(([key, child]) => flatten(child, prefix ? `${prefix}.${key}` : key)));
+    const entries = Object.entries(tree as Record<string, unknown>);
+    const rows = entries.map(([key, child]) => flatten(child, prefix ? `${prefix}.${key}` : key));
+    return Object.assign({}, ...rows);
   }
   return { [prefix]: String(tree) };
 }
 
 function placeholders(text: string): string[] {
-  return [...text.matchAll(/(?<!(?:=\d+|zero|one|two|few|many|other)\s)\{(\w+)(?=[,}])/g)].map((match) => match[1] as string).sort();
+  const matches = text.matchAll(/(?<!(?:=\d+|zero|one|two|few|many|other)\s)\{(\w+)(?=[,}])/g);
+  return [...matches].map((match) => match[1] as string).sort();
 }
 
 describe("recruiter app messages", () => {
@@ -29,7 +32,11 @@ describe("recruiter app messages", () => {
   });
 
   it("parse as ICU messages", () => {
-    for (const [locale, messages, flat] of [["en", en, english], ["fa", fa, persian]] as const) {
+    const catalogs = [
+      ["en", en, english],
+      ["fa", fa, persian],
+    ] as const;
+    for (const [locale, messages, flat] of catalogs) {
       const broken: string[] = [];
       const t = createTranslator({
         locale,
