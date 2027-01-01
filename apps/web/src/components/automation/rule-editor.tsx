@@ -121,12 +121,24 @@ function ActionRow({ action, options, onChange, onRemove }: { action: RuleAction
         </div>
       ) : null}
       {action.type === "notify_team" ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-2">
           <Select aria-label={t("who")} value={action.to ?? "owner"} onChange={(e) => onChange({ ...action, to: e.target.value })} className="h-9">
             <option value="owner">{t("owner")}</option>
             <option value="team">{t("team")}</option>
           </Select>
-          <Input aria-label={t("note")} placeholder={t("note")} value={action.note ?? ""} maxLength={300} onChange={(e) => onChange({ ...action, note: e.target.value || null })} className="h-9" />
+          <Field label={t("note")}>
+            {(props) => (
+              <Textarea
+                {...props}
+                dir="auto"
+                rows={3}
+                value={action.note ?? ""}
+                maxLength={300}
+                onChange={(e) => onChange({ ...action, note: e.target.value || null })}
+                className="resize-y"
+              />
+            )}
+          </Field>
         </div>
       ) : null}
       {action.type === "add_tag" ? <Input aria-label={t("tag")} placeholder={t("tag")} list="known-tags" value={action.tag ?? ""} maxLength={40} onChange={(e) => onChange({ ...action, tag: e.target.value })} className="h-9" /> : null}

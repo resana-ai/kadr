@@ -62,8 +62,16 @@ test.describe("hiring tools", () => {
     await dialog.getByLabel("Email").fill(`${unique("friend")}@example.com`);
     await dialog.getByLabel("How they know each other").fill("Former colleague");
     await dialog.getByRole("button", { name: "Add referral" }).click();
-    await expect(page.getByText(`${friend} was added to the pipeline`).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: friend })).toBeVisible();
+    const confirmation = page.getByRole("status").filter({ hasText: friend });
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation.getByRole("paragraph")).toHaveText(`${friend} was added to the candidates`);
+    const referral = page.getByRole("link", { name: friend, exact: true });
+    await expect(referral).toBeVisible();
+    await expect(referral).toHaveAttribute("href", new RegExp(`/jobs/${id}/pipeline\\?app=[A-Za-z0-9_]+$`));
+    const target = await referral.getAttribute("href");
+    await page.reload();
+    await expect(referral).toHaveAttribute("href", target as string);
+    await expect(referral).toBeVisible();
     await expect(page.getByRole("heading", { name: "Personal links" })).toBeVisible();
     await expectAccessible(page);
   });
@@ -129,23 +137,33 @@ test.describe("hiring tools", () => {
 
   test("writes an interview kit for a stage of the job", async ({ page }) => {
     const id = await jobId(page);
-    const question = `Describe a migration you led ${unique("kit").split(".")[1]}`;
+    const example = unique("kit").split(".")[1];
+    const question = `Describe a migration you led ${example}`;
+    const attribute = `Ownership ${example}`;
     await page.goto(`${urls.web}/jobs/${id}/kits`);
     await expect(page.getByRole("link", { name: "Interview guides" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Interview guides" })).toBeVisible();
     await expectAccessible(page);
-    await page.getByRole("button", { name: /^(Edit the kit for|Create kit)/ }).first().click();
+    const editGuide = page.getByRole("button", { name: /^(Edit the guide for .+|Create guide)$/ }).first();
+    await editGuide.click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Default length").selectOption("45");
     await dialog.getByRole("button", { name: "Add question" }).click();
     await dialog.getByRole("textbox", { name: /^Questions \d+$/ }).last().fill(question);
     await dialog.getByRole("button", { name: "Add attribute" }).click();
-    await dialog.getByRole("textbox", { name: /^Scorecard attributes \d+$/ }).last().fill("Ownership");
+    await dialog.getByRole("textbox", { name: /^Scorecard attributes \d+$/ }).last().fill(attribute);
     await expectAccessible(page);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Interview guide saved").first()).toBeVisible();
     await expect(page.getByText(question)).toBeVisible();
     await expect(page.getByText("45 minutes").first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(question, { exact: true })).toBeVisible();
+    await expect(page.getByText(attribute, { exact: true })).toBeVisible();
+    await editGuide.click();
+    await expect(dialog.getByLabel("Default length")).toHaveValue("45");
+    await expect(dialog.getByRole("textbox", { name: /^Questions \d+$/ }).last()).toHaveValue(question);
+    await expect(dialog.getByRole("textbox", { name: /^Scorecard attributes \d+$/ }).last()).toHaveValue(attribute);
   });
 
   test("adds and removes a stage automation rule", async ({ page }) => {
@@ -154,9 +172,15 @@ test.describe("hiring tools", () => {
     const before = await page.getByRole("button", { name: "Delete rule" }).count();
     await page.getByRole("button", { name: "New rule" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Name").fill("Tell the team");
+    const name = `Tell the team ${unique("rule").split(".")[1]}`;
+    const created = page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+    await dialog.getByLabel("Name").fill(name);
     await dialog.getByLabel("Stage", { exact: true }).selectOption({ index: 1 });
-    await dialog.getByLabel("Action").selectOption("notify_team");
+    await dialog.getByRole("combobox", { name: "Action", exact: true }).selectOption("notify_team");
+    const note = "Check the applicant’s availability.\nOffer two interview times.";
+    const message = dialog.getByRole("textbox", { name: "What to tell them" });
+    await message.fill(note);
+    await expect(message).toHaveValue(note);
     await expectAccessible(page);
     await dialog.getByRole("button", { name: "Try on past applications" }).click();
     await expect(dialog.getByText(/this rule would have run/)).toBeVisible();
@@ -164,8 +188,17 @@ test.describe("hiring tools", () => {
     await expect(page.getByText("Rule saved").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete rule" })).toHaveCount(before + 1);
     await expectAccessible(page);
-    await page.getByRole("button", { name: "Delete rule" }).first().click();
-    await page.getByRole("button", { name: "Delete it" }).click();
+    await page.reload();
+    await expect(created.getByText("Tell the team", { exact: true })).toBeVisible();
+    await created.getByRole("button", { name: "Edit rule" }).click();
+    await expect(message).toHaveValue(note);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await created.getByRole("button", { name: "Delete rule" }).click();
+    await created.getByRole("button", { name: "Delete it" }).click();
+    await expect(created).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Stage automation" })).toBeVisible();
+    await expect(created).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Delete rule" })).toHaveCount(before);
 
     await page.goto(`${urls.web}/settings/pipelines`);
