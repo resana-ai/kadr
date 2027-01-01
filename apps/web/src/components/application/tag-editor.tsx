@@ -3,7 +3,7 @@
 import { useToast } from "@resana/ui/toast";
 import { Plus, Tag, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/lib/api/browser";
 import { ApiError } from "@/lib/api/problem";
 
@@ -26,6 +26,7 @@ export function TagEditor({
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
+  const keyboardExit = useRef(false);
 
   async function save(next: string[]) {
     setBusy(true);
@@ -75,16 +76,18 @@ export function TagEditor({
           autoFocus
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => void add()}
+          onBlur={() => {
+            if (!keyboardExit.current) void add();
+          }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void add();
-            }
+            if (e.key !== "Escape" && e.key !== "Enter") return;
+            e.preventDefault();
+            e.stopPropagation();
+            keyboardExit.current = true;
             if (e.key === "Escape") {
               setDraft("");
               setAdding(false);
-            }
+            } else void add();
           }}
           aria-label={t("new")}
           placeholder={t("placeholder")}
@@ -94,6 +97,12 @@ export function TagEditor({
       {editable && !adding ? (
         <button
           type="button"
+          ref={(button) => {
+            if (button && keyboardExit.current) {
+              keyboardExit.current = false;
+              button.focus({ preventScroll: true });
+            }
+          }}
           onClick={() => setAdding(true)}
           className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-line px-2.5 text-xs text-muted hover:border-accent hover:text-fg"
         >
