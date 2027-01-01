@@ -373,6 +373,8 @@ async def file_parsed(
                             "confidence": min(0.69, max(0.0, confidence)),
                         }
                         cand.bump()
+                if row.content_type == "application/pdf":
+                    await candidates.corroborate_pdf_contacts(ctx, cand, body.fields, sources)
         cand.profile = profile
         cand.field_sources = sources
         candidates.reindex(cand, body.pages)
@@ -419,6 +421,7 @@ class IntakeApplicationIn(BaseModel):
     source_channel: str | None = None
     contacts_from_ocr: bool = False
     phone_from_layout: bool = False
+    email_from_layout: bool = False
     external_id: str
     name: str
     emails: list[str] = Field(default_factory=list)
@@ -521,6 +524,7 @@ async def intake_application(
         entered_by_applicant=body.source_type != "import",
         extracted_contacts=body.source_type == "import" and body.source_channel == "zip",
         phone_from_layout=body.phone_from_layout,
+        email_from_layout=body.email_from_layout,
         image_contacts=body.contacts_from_ocr or body.content_type in {"image/png", "image/jpeg"},
     )
     renewed = False

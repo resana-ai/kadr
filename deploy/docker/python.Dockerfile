@@ -51,7 +51,7 @@ LABEL org.opencontainers.image.source="https://github.com/resana-ai/kadr" \
       org.opencontainers.image.created="${CREATED}" \
       org.opencontainers.image.licenses="LicenseRef-Proprietary"
 RUN --mount=type=secret,id=ca,required=false \
-    if [ "${APP}" = intake ]; then APT_PACKAGES="${APT_PACKAGES} fonts-dejavu-core fonts-freefont-ttf tesseract-ocr tesseract-ocr-eng tesseract-ocr-fas"; fi && \
+    if [ "${APP}" = intake ]; then APT_PACKAGES="${APT_PACKAGES} fonts-dejavu-core fonts-freefont-ttf fonts-noto-core tesseract-ocr tesseract-ocr-eng tesseract-ocr-fas"; fi && \
     if [ -n "${APT_PACKAGES}" ]; then \
       if [ -s /run/secrets/ca ]; then \
         printf 'Acquire::https::CaInfo "/run/secrets/ca";\n' > /etc/apt/apt.conf.d/99ca; \

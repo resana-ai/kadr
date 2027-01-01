@@ -41,6 +41,7 @@ from kadr_common.ids import new_id
 from kadr_common.text import (
     clean_fa,
     compact_key,
+    detect_locale,
     normalize_email,
     normalize_fa,
     normalize_phone,
@@ -274,8 +275,9 @@ async def _same_import_identity(
         return False
     if _review_before_linking(candidate):
         return False
-    owned = await ctx.session.scalars(
-        select(CandidateContact.kind).where(
+    owned = await ctx.session.execute(
+        select(CandidateContact.kind, CandidateContact.id).where(
+            CandidateContact.tenant_id == ctx.tenant,
             CandidateContact.candidate_id == candidate.id,
             CandidateContact.claimed.is_(False),
             or_(
@@ -288,7 +290,8 @@ async def _same_import_identity(
             ),
         )
     )
-    return set(owned) == {"email", "phone"}
+    eligible = {kind for kind, cid in owned if _eligible_contact(candidate, kind, cid)}
+    return eligible == {"email", "phone"}
 
 
 async def upsert_candidate(
@@ -306,6 +309,7 @@ async def upsert_candidate(
     extracted_contacts: bool = False,
     image_contacts: bool = False,
     phone_from_layout: bool = False,
+    email_from_layout: bool = False,
 ) -> tuple[Candidate, bool]:
     norm_emails = sorted({e for e in (normalize_email(x) for x in emails if x) if e})
     norm_phones = sorted({p for p in (normalize_phone(x) for x in phones if x) if p})
@@ -319,6 +323,7 @@ async def upsert_candidate(
         and (
             image_contacts
             or phone_from_layout
+            or email_from_layout
             or len(matches) != 1
             or not await _same_import_identity(ctx, matches[0], name, norm_emails, norm_phones)
         )
@@ -350,20 +355,17 @@ async def upsert_candidate(
                 else {"source": source, "confidence": 1.0}
             },
         )
-        if extracted_contacts and image_contacts:
-            for key, values in (("phone", norm_phones), ("email", norm_emails)):
-                if values:
+        if extracted_contacts:
+            for key, values, from_layout in (
+                ("phone", norm_phones, phone_from_layout),
+                ("email", norm_emails, email_from_layout),
+            ):
+                if values and (image_contacts or from_layout):
                     candidate.field_sources[key] = {
-                        "source": "ocr",
-                        "confidence": 0.55,
+                        "source": "ocr" if image_contacts else "pdf-layout",
+                        "confidence": 0.55 if image_contacts else 0.65,
                         "low_confidence": True,
                     }
-        elif extracted_contacts and phone_from_layout and norm_phones:
-            candidate.field_sources["phone"] = {
-                "source": "pdf-layout",
-                "confidence": 0.65,
-                "low_confidence": True,
-            }
         ctx.session.add(candidate)
         created = True
     if city and not candidate.city:
@@ -861,6 +863,98 @@ def _review_order(candidate: Candidate) -> list[Any]:
     ]
 
 
+type IdentityContacts = dict[str, set[str]]
+
+
+def _both_channels_differ(left: IdentityContacts, right: IdentityContacts) -> bool:
+    return all(
+        left.get(kind) and right.get(kind) and left[kind].isdisjoint(right[kind])
+        for kind in ("email", "phone")
+    )
+
+
+async def corroborate_pdf_contacts(
+    ctx: Ctx, candidate: Candidate, fields: dict[str, Any], sources: dict[str, Any]
+) -> None:
+    pending = {
+        kind
+        for kind in ("email", "phone")
+        if (record := sources.get(kind))
+        and isinstance(record, dict)
+        and record.get("source") == "pdf-layout"
+        and record.get("low_confidence")
+    }
+    if not pending:
+        return
+    rows = await ctx.session.scalars(
+        select(CandidateContact).where(
+            CandidateContact.tenant_id == ctx.tenant,
+            CandidateContact.candidate_id == candidate.id,
+            CandidateContact.kind.in_(pending),
+        )
+    )
+    entries = list(rows)
+    for kind in pending:
+        record = dict(sources[kind])
+        record.pop("layout_contact_id", None)
+        sources[kind] = record
+        items = [row for row in entries if row.kind == kind]
+        field = fields.get(kind)
+        if (
+            len(items) != 1
+            or not items[0].is_primary
+            or items[0].claimed
+            or not isinstance(field, dict)
+            or field.get("source") != "pdf-layout"
+            or not isinstance(field.get("value"), str)
+        ):
+            continue
+        normalize = normalize_email if kind == "email" else normalize_phone
+        if normalize(field["value"]) == items[0].value_normalized:
+            record["layout_contact_id"] = items[0].id
+
+
+def _contact_for_distinction(candidate: Candidate, contact: CandidateContact) -> bool:
+    if _eligible_contact(candidate, contact.kind, contact.id):
+        return True
+    source = (candidate.field_sources or {}).get(contact.kind)
+    return (
+        contact.is_primary
+        and isinstance(source, dict)
+        and source.get("source") == "pdf-layout"
+        and source.get("layout_contact_id") == contact.id
+        and "reviewed_contact_id" not in source
+    )
+
+
+async def _distinct_namesakes(ctx: Ctx, candidate: Candidate, matches: list[Candidate]) -> set[str]:
+    if not matches:
+        return set()
+    locale = detect_locale(candidate.name)
+    people = {other.id: other for other in matches if detect_locale(other.name) == locale}
+    if not people:
+        return set()
+    people[candidate.id] = candidate
+    rows = await ctx.session.scalars(
+        select(CandidateContact).where(
+            CandidateContact.tenant_id == ctx.tenant,
+            CandidateContact.candidate_id.in_(people.keys()),
+            CandidateContact.claimed.is_(False),
+            CandidateContact.kind.in_(("email", "phone")),
+        )
+    )
+    contacts: dict[str, IdentityContacts] = {key: {} for key in people}
+    for row in rows:
+        if not _contact_for_distinction(people[row.candidate_id], row):
+            continue
+        normalize = normalize_email if row.kind == "email" else normalize_phone
+        value = normalize(row.value_normalized)
+        if value:
+            contacts[row.candidate_id].setdefault(row.kind, set()).add(value)
+    own = contacts.pop(candidate.id)
+    return {key for key, other in contacts.items() if _both_channels_differ(own, other)}
+
+
 async def suggest_probable_duplicates(ctx: Ctx, candidate: Candidate) -> list[DuplicateSuggestion]:
     if not candidate.name_skeleton or len(candidate.name_skeleton) < 4:
         return []
@@ -878,10 +972,15 @@ async def suggest_probable_duplicates(ctx: Ctx, candidate: Candidate) -> list[Du
             .limit(20)
         )
     ).all()
+    matches = [
+        (other, similarity)
+        for other in others
+        if (similarity := _resume_similarity(candidate, other)) >= 0.6
+    ]
+    distinct = await _distinct_namesakes(ctx, candidate, [other for other, _ in matches])
     out = []
-    for other in others:
-        similarity = _resume_similarity(candidate, other)
-        if similarity < 0.6:
+    for other, similarity in matches:
+        if other.id in distinct:
             continue
         signals = ["name_transliteration", "resume_similarity"]
         confidence = 0.55 + 0.35 * similarity

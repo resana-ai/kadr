@@ -17,7 +17,7 @@ from docx import Document
 from pypdf import PdfReader
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kadr_common.text import normalize_email, normalize_phone, to_ascii_digits
+from kadr_common.text import clean_fa, normalize_email, normalize_phone, to_ascii_digits
 from kadr_platform import outbox
 from kadr_platform.errors import ProblemError
 from kadr_platform.models import StoredFile
@@ -158,11 +158,13 @@ def _rtf_text(data: bytes) -> list[str]:
 
 
 def _ocr_images(images: list[bytes], command: str, languages: str) -> list[str]:
+    from kadr_common.ocr_scan import ocr_input
+
     out: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         for index, image in enumerate(images):
             source = Path(tmp) / f"page-{index}.png"
-            source.write_bytes(image)
+            source.write_bytes(ocr_input(image))
             result = subprocess.run(
                 [command, str(source), "stdout", "-l", languages, "--psm", "4"],
                 capture_output=True,
@@ -232,33 +234,126 @@ def _layout_text(data: bytes, index: int) -> str:
         return str(text.get_text_bounded())
 
 
+_MOBILE_LABELS = {
+    "موبایل",
+    "همراه",
+    "تلفن",
+    "تلفنهمراه",
+    "شمارهتماس",
+    "شمارهتلفن",
+    "شمارهموبایل",
+    "شمارههمراه",
+    "شمارهتلفنهمراه",
+    "تماس",
+}
+
+
+def _mobile_line(line: str) -> tuple[str, ...] | None:
+    text = clean_fa(line)
+    if ":" in text:
+        label, text = text.split(":", 1)
+        label = label.replace(" ", "").replace("\u200c", "")
+        if label not in _MOBILE_LABELS and label[::-1] not in _MOBILE_LABELS:
+            return None
+    text = text.strip()
+    if not re.fullmatch(r"[+۰-۹٠-٩][۰-۹٠-٩ +\-]{9,22}", text) or text.count("+") > 1:
+        return None
+    if "+" in text and not (text.startswith("+") or " +" in text):
+        return None
+    groups = tuple(re.findall("[0-9]+", to_ascii_digits(text)))
+    if len("".join(groups)) not in ({12} if "+" in text else {11, 12, 14}):
+        return None
+    if len(groups) > 1 and tuple(map(len, groups)) not in {
+        (4, 3, 4),
+        (4, 3, 3, 4),
+        (2, 3, 3, 4),
+        (4, 3, 3, 2),
+    }:
+        return None
+    return groups
+
+
 def _layout_phone(data: bytes, pages: list[str]) -> str | None:
     if len(data) > 10 * 1024 * 1024:
         return None
     numbers = [
-        (index, line.strip())
+        (index, digits)
         for index, page in enumerate(pages[:8])
         for line in page[:30000].splitlines()
-        if re.fullmatch("[۰-۹٠-٩]{11}", line.strip())
+        if (digits := _mobile_line(line))
     ]
     if len(numbers) != 1:
         return None
-    index, raw = numbers[0]
-    digits = to_ascii_digits(raw)
-    if not digits.endswith("90") or digits.startswith("09"):
+    index, layer = numbers[0]
+    raw = "".join(layer)
+    mobile = r"(?:0|(?:00)?98)9[0-9]{9}"
+    if re.fullmatch(mobile, raw):
+        return None
+    readings = {raw[::-1], "".join(group[::-1] for group in layer)}
+    possible = {value for value in readings if re.fullmatch(mobile, value)}
+    if not possible:
         return None
     try:
         layout = _layout_text(data, index)
     except Exception:
         return None
-    found = [
-        to_ascii_digits(line.strip())
-        for line in layout.splitlines()
-        if re.fullmatch("[۰-۹٠-٩]{11}", line.strip())
-    ]
-    if found != [digits[::-1]]:
+    found = [groups for line in layout.splitlines() if (groups := _mobile_line(line))]
+    if len(found) != 1 or found[0] == layer:
         return None
-    return normalize_phone(found[0])
+    corroborated = possible & {"".join(found[0]), "".join(reversed(found[0]))}
+    if len(corroborated) != 1:
+        return None
+    return normalize_phone(corroborated.pop())
+
+
+def _layout_email(data: bytes, pages: list[str], address: str) -> str | None:
+    if len(data) > 10 * 1024 * 1024:
+        return None
+    occurrences = [
+        index
+        for index, page in enumerate(pages[:8])
+        for match in EMAIL.finditer(page[:30000])
+        if normalize_email(match[0]) == address
+    ]
+    if len(occurrences) != 1:
+        return None
+    try:
+        layout = _layout_text(data, occurrences[0])
+    except Exception:
+        return None
+    found = [normalize_email(match[0]) for match in EMAIL.finditer(layout)]
+    if len(found) != 1 or not (separate := found[0]):
+        return None
+    if separate == address:
+        return address
+    if not address.endswith(separate) or not separate.isascii():
+        return None
+    prefix = clean_fa(address[: -len(separate)])
+    if not re.fullmatch("[؀-ۿ]+", prefix):
+        return None
+    for line in layout.splitlines():
+        normalized = to_ascii_digits(line).casefold()
+        if separate in normalized:
+            label = clean_fa(normalized.replace(separate, "").strip(" :"))
+            if ":" in normalized and prefix in label.split():
+                return separate
+    return None
+
+
+def _pdf_contacts(data: bytes, pages: list[str], fields: dict[str, dict[str, Any]]) -> None:
+    if "phone" not in fields and (phone := _layout_phone(data, pages)):
+        fields["phone"] = {"value": phone, "confidence": 0.65, "source": "pdf-layout"}
+    email = fields.get("email")
+    if not email:
+        return
+    address = str(email["value"])
+    if not re.match(r"^[؀-ۿ]+[a-z0-9]", address):
+        return
+    verified = _layout_email(data, pages, address)
+    if not verified:
+        del fields["email"]
+    elif verified != address:
+        fields["email"] = {"value": verified, "confidence": 0.65, "source": "pdf-layout"}
 
 
 def ocr_available(rt: Runtime) -> bool:
@@ -401,13 +496,8 @@ async def parse(
             "method": method,
         }
     fields = contact_fields(pages)
-    if (
-        method == "text"
-        and stored.content_type == "application/pdf"
-        and "phone" not in fields
-        and (phone := await asyncio.to_thread(_layout_phone, data, pages))
-    ):
-        fields["phone"] = {"value": phone, "confidence": 0.65, "source": "pdf-layout"}
+    if method == "text" and stored.content_type == "application/pdf":
+        await asyncio.to_thread(_pdf_contacts, data, pages, fields)
     fields.update(
         await structured_fields(
             session, rt, pages, org_id=stored.org_id, product=product, locale=locale

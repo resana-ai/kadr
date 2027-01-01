@@ -39,22 +39,94 @@ _NOT_NAMES = set(
         "صفحه",
     ]
 )
-_ROLES = {"سمت", "عنوان شغلی", "عنوان سمت", "نقش", "position", "role", "job title"}
-_COMPANIES = {"شرکت", "نام شرکت", "کارفرما", "سازمان", "محل کار", "employer", "company"}
-_PERIODS = {"بازه", "بازه زمانی", "زمان", "مدت همکاری", "مدت اشتغال", "تاریخ", "period", "dates"}
+_ROLES = {
+    "سمت",
+    "عنوان شغلی",
+    "عنوان شغل",
+    "عنوان سمت",
+    "سمت شغلی",
+    "نقش",
+    "position",
+    "role",
+    "job title",
+    "job role",
+    "position title",
+}
+_COMPANIES = {
+    "شرکت",
+    "نام شرکت",
+    "کارفرما",
+    "نام کارفرما",
+    "سازمان",
+    "نام سازمان",
+    "محل کار",
+    "محل خدمت",
+    "employer",
+    "company",
+    "company name",
+    "employer name",
+}
+_PERIODS = {
+    "بازه",
+    "بازه زمانی",
+    "زمان",
+    "تاریخ",
+    "تاریخ شروع و پایان",
+    "period",
+    "dates",
+    "employment dates",
+    "employment period",
+    "dates of employment",
+    "period of employment",
+    "years of employment",
+} | {
+    f"{unit} {activity}"
+    for unit in ("بازه", "زمان", "مدت", "دوره", "سال‌های", "تاریخ")
+    for activity in ("همکاری", "اشتغال", "فعالیت", "کار", "خدمت")
+}
 _HISTORY = {
     "سوابق شغلی",
     "سوابق کاری",
+    "سوابق کار",
+    "سابقه کار",
     "سابقه کاری",
+    "سابقه شغلی",
     "سوابق حرفه‌ای",
+    "پیشینه کاری",
+    "پیشینه شغلی",
+    "مسیر شغلی",
+    "مسیر حرفه‌ای",
     "تجربه کاری",
+    "تجربه شغلی",
+    "تجربیات کاری",
     "تجربیات شغلی",
     "تجربه‌های کاری",
     "employment history",
+    "work history",
+    "career history",
+    "professional experience",
     "work experience",
     "experience",
 }
-_OTHER = {"تحصیلات", "مهارت‌ها", "مهارتها", "آموزش", "پروژه‌ها", "education", "skills", "projects"}
+_OTHER = {
+    "تحصیلات",
+    "پیشینه تحصیلی",
+    "سوابق تحصیلی",
+    "تحصیلات دانشگاهی",
+    "مهارت‌ها",
+    "مهارت‌های فنی",
+    "توانمندی‌ها",
+    "آموزش",
+    "دوره‌های آموزشی",
+    "پروژه‌ها",
+    "education",
+    "skills",
+    "technical skills",
+    "projects",
+    "academic background",
+    "training",
+    "certifications",
+}
 
 
 def _heading(value: str) -> str:
@@ -66,6 +138,8 @@ _PERSONAL_KEYS = {
     for x in _NAME_LABELS
     | {
         "اطلاعات تماس",
+        "راه‌های ارتباطی",
+        "تماس با من",
         "مشخصات فردی",
         "اطلاعات فردی",
         "درباره من",
@@ -77,7 +151,9 @@ _PERSONAL_KEYS = {
 _HISTORY_KEYS = {_heading(h) for h in _HISTORY}
 _OTHER_KEYS = {_heading(h) for h in _OTHER}
 _YEAR_RANGE = re.compile(
-    r"(?:(?:از|from)\s+)?([0-9]{4})\s*(?:تا|to|[-–—−])\s*([0-9]{4}|اکنون|کنون|present)", re.I
+    r"(?:از\s*|from\s+)?(?:سال\s*)?([0-9]{4})\s*"
+    r"(?:تا|لغایت|to|[-‐‑–—−])\s*(?:(?:سال\s*)?([0-9]{4})|(اکنون|کنون|present))",
+    re.I,
 )
 _COLUMNS = re.compile(r"[|—•]|(?<= )[-–](?= )")
 
@@ -121,7 +197,7 @@ def _period(value: str) -> tuple[str, str] | None:
     match = _YEAR_RANGE.fullmatch(to_ascii_digits(value))
     if not match:
         return None
-    a, b = match.groups()
+    a, b, ongoing = match.groups()
 
     def era(year: str) -> int:
         if 1300 <= int(year) <= 1499:
@@ -130,8 +206,8 @@ def _period(value: str) -> tuple[str, str] | None:
             return 2
         return 0
 
-    if b.casefold() in {"اکنون", "کنون", "present"}:
-        return (a, "اکنون" if b == "کنون" else b) if era(a) else None
+    if ongoing:
+        return (a, "اکنون" if ongoing == "کنون" else ongoing) if era(a) else None
     if (not era(a) or not era(b)) and re.search("[۰-۹٠-٩]", value):
         a, b = a[::-1], b[::-1]
     if not era(a) or era(a) != era(b) or abs(int(b) - int(a)) > 75:
@@ -140,12 +216,27 @@ def _period(value: str) -> tuple[str, str] | None:
 
 
 _LABELS = _ROLES | _COMPANIES | _PERIODS
+_WORK_LABELS = {_heading(normalize_fa(label)): label for label in _LABELS}
 _LABEL_START = re.compile(
     r"(?<![^\s|•؛])(?:"
     + "|".join(re.escape(s) for s in sorted(_LABELS, key=len, reverse=True))
     + r")\s*:",
     re.I,
 )
+
+
+def _work_label_line(line: str) -> str:
+    if ":" not in line and "：" not in line:
+        return line
+    line = line.replace("：", ":")
+    if line.count(":") != 1:
+        return line
+    left, _, right = line.partition(":")
+    label = _WORK_LABELS.get(_heading(normalize_fa(left)))
+    if label:
+        return f"{label}:{right}"
+    label = _WORK_LABELS.get(_heading(normalize_fa(right)))
+    return f"{left}:{label}" if label else line
 
 
 def _labeled_column(value: str) -> bool:
@@ -175,9 +266,9 @@ def _dash_work_columns(line: str) -> list[str]:
     return columns
 
 
-def _distinct_work_labels(columns: list[str]) -> bool:
-    roles = [_labeled(s, _ROLES) for s in columns[1:]]
-    employers = [_labeled(s, _COMPANIES) for s in columns[1:]]
+def _distinct_work_labels(first: str, second: str) -> bool:
+    roles = [_labeled(s, _ROLES) for s in (first, second)]
+    employers = [_labeled(s, _COMPANIES) for s in (first, second)]
     if not ((roles[0] and employers[1]) or (employers[0] and roles[1])):
         return False
     title, company = roles[0] or roles[1], employers[0] or employers[1]
@@ -191,7 +282,7 @@ def _distinct_work_labels(columns: list[str]) -> bool:
 
 
 def _continued_period(columns: list[str], last: str) -> str | None:
-    if len(last) != 4 or not _distinct_work_labels(columns):
+    if len(last) != 4 or not _distinct_work_labels(columns[1], columns[2]):
         return None
     span = _labeled(columns[0], _PERIODS)
     displaced = re.fullmatch(r"تا([0-9]{4})", span)
@@ -218,11 +309,66 @@ def _continued_period(columns: list[str], last: str) -> str | None:
     return f"{columns[0]} {last}"
 
 
-def _work_lines(lines: list[str], *, text_layer: bool = False) -> list[str]:
+def _displaced_work_label(line: str, first: str, second: str) -> str | None:
+    dash = re.fullmatch(r"([۰-۹٠-٩]{4}) [-‐‑–—−] ([^:]{1,40}): ([۰-۹٠-٩]{4})", line)
+    if dash:
+        left, label, right = dash.groups()
+        if not re.fullmatch(r"(?:[۰-۹]{8}|[٠-٩]{8})", left + right):
+            return None
+        a, b = to_ascii_digits(left), to_ascii_digits(right)
+        if _period(f"{a} تا {b}"):
+            return None
+        span = f"{a[::-1]} تا {b[::-1]}"
+    else:
+        wrapped = re.fullmatch(r"([0-9]{4}) تا *([0-9]{4}) ([^:]{1,40}): از", line)
+        if not wrapped:
+            return None
+        a, b, label = wrapped.groups()
+        span = f"{a} تا {b}"
+    key = _WORK_LABELS.get(_heading(normalize_fa(label)), "")
+    if key not in _PERIODS or key.isascii() or not _distinct_work_labels(first, second):
+        return None
+    dates = _period(span)
+    if not dates or dates[0] == dates[1]:
+        return None
+    return f"{key}: {dates[0]} تا {dates[1]}"
+
+
+def _scan_work_line(line: str) -> str:
+    cleaned = re.sub(r"[\u061c\u202a-\u202e\u2066-\u2069]", "", line).strip()
+    separated = re.sub("[؛∶﹕]", ":", cleaned)
+    if separated.count(":") == 1:
+        labeled = _work_label_line(separated)
+        if _labeled_column(labeled):
+            return labeled
+    span = _YEAR_RANGE.search(to_ascii_digits(cleaned))
+    if not span or ":" in cleaned:
+        return line
+    before, after = cleaned[: span.start()], cleaned[span.end() :]
+    if bool(before) == bool(after):
+        return line
+    label = _WORK_LABELS.get(_heading(normalize_fa(before or after)))
+    value = cleaned[span.start() : span.end()]
+    if label in _PERIODS and _period(value):
+        return f"{label}: {value}"
+    return line
+
+
+def _work_lines(lines: list[str], *, text_layer: bool = False, scan: bool = False) -> list[str]:
     result: list[str] = []
     history = False
     split_label = False
     for i, line in enumerate(lines):
+        line = _work_label_line(line)
+        if text_layer and line.count("|") == 1:
+            previous_cell, _, next_cell = line.partition(" | ")
+            if (
+                _heading(next_cell) in _HISTORY_KEYS | _OTHER_KEYS
+                and _heading(previous_cell) not in _HISTORY_KEYS | _OTHER_KEYS
+                and ":" not in previous_cell
+            ):
+                result.append(previous_cell)
+                line = next_cell
         heading = _heading(line)
         if heading in _HISTORY_KEYS or heading in _OTHER_KEYS:
             history = heading in _HISTORY_KEYS
@@ -230,6 +376,10 @@ def _work_lines(lines: list[str], *, text_layer: bool = False) -> list[str]:
         if not history:
             result.append(line)
             continue
+        if scan:
+            line = _scan_work_line(line)
+        if text_layer and len(result) >= 2 and line[:1].isdecimal():
+            line = _displaced_work_label(line, result[-2], result[-1]) or line
         if (
             split_label
             and 0 < len(line) <= 120
@@ -242,8 +392,14 @@ def _work_lines(lines: list[str], *, text_layer: bool = False) -> list[str]:
             continue
         if line.startswith(":") and line[1:].strip().casefold() in _PERIODS:
             line = line[1:].strip() + ":"
+        if _period(line) and len(result) >= 2:
+            first, second = result[-2:]
+            if (_labeled(first, _ROLES) and _labeled(second, _COMPANIES)) or (
+                _labeled(first, _COMPANIES) and _labeled(second, _ROLES)
+            ):
+                line = f"period: {line}"
         if line.count(":") == 3:
-            columns = [value.strip() for value in re.split(r"[|•؛]", line)]
+            columns = [_work_label_line(value.strip()) for value in re.split(r"[|•؛]", line)]
             if len(columns) == 1 and (dashed := _dash_work_columns(line)):
                 result.extend(["", *dashed, ""])
                 split_label = False
@@ -400,7 +556,7 @@ def _jobs(
         if item not in entries:
             entries.append(item)
 
-    lines = _work_lines(lines, text_layer=text_layer)
+    lines = _work_lines(lines, text_layer=text_layer, scan=scan)
     labeled = _work_labels(lines)
     sentence_section = False
     allow_header_match = True

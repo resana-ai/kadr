@@ -16,6 +16,7 @@ from kadr_common.internal import InternalApiError, InternalClient, seg
 from kadr_common.onboarding import ONBOARDING_TOPIC, start_change
 from kadr_common.platform import (
     ParsedDocument,
+    ParsedField,
     PlatformClient,
     PlatformError,
     PlatformUnavailableError,
@@ -80,20 +81,47 @@ class FileNotReadyError(Exception):
 
 
 def fields_payload(doc: ParsedDocument) -> dict[str, Any]:
+    return _fields_payload(resume_fields(doc))
+
+
+def _fields_payload(fields: dict[str, ParsedField]) -> dict[str, Any]:
     return {
-        k: {"value": v.value, "confidence": v.confidence} for k, v in resume_fields(doc).items()
+        key: {
+            "value": field.value,
+            "confidence": field.confidence,
+            **(
+                {"source": field.source}
+                if key in {"phone", "email"} and field.source in {"pdf-layout", "ocr"}
+                else {}
+            ),
+        }
+        for key, field in fields.items()
     }
 
 
+def email_from_layout(doc: ParsedDocument) -> bool:
+    email = doc.fields.get("email")
+    return bool(
+        doc.method == "text" and email and (email.source == "pdf-layout" or email.confidence < 0.7)
+    )
+
+
 def phone_from_layout(doc: ParsedDocument) -> bool:
+    return _phone_from_layout(doc)
+
+
+def _phone_from_layout(doc: ParsedDocument, fields: dict[str, ParsedField] | None = None) -> bool:
     if doc.method != "text":
         return False
-    phone = resume_fields(doc).get("phone")
+    phone = (fields if fields is not None else resume_fields(doc)).get("phone")
     return bool(phone and (phone.source == "pdf-layout" or phone.confidence < 0.7))
 
 
 def contact_from(doc: ParsedDocument) -> tuple[str | None, list[str], list[str]]:
-    fields = resume_fields(doc)
+    return _contacts(resume_fields(doc))
+
+
+def _contacts(fields: dict[str, ParsedField]) -> tuple[str | None, list[str], list[str]]:
     name = fields["name"].value if "name" in fields else None
     email = normalize_email(str(fields["email"].value)) if "email" in fields else None
     phone = normalize_phone(str(fields["phone"].value)) if "phone" in fields else None
@@ -426,13 +454,14 @@ class Intake:
         row: int,
         archive_id: str,
     ) -> str | None:
-        person, emails, phones = contact_from(resume.document)
+        fields = resume_fields(resume.document)
+        person, emails, phones = _contacts(fields)
         if not (emails or phones):
             return MESSAGES["missing_contact"]
         parsed = {
             "status": resume.status,
             "pages": resume.document.pages,
-            "fields": fields_payload(resume.document),
+            "fields": _fields_payload(fields),
             **{k: v for k, v in resume.metadata.items() if v is not None},
         }
         try:
@@ -444,7 +473,8 @@ class Intake:
                     "source_type": "import",
                     "source_channel": "zip",
                     "contacts_from_ocr": resume.document.method == "ocr",
-                    "phone_from_layout": phone_from_layout(resume.document),
+                    "phone_from_layout": _phone_from_layout(resume.document, fields),
+                    "email_from_layout": email_from_layout(resume.document),
                     "external_id": f"{batch_id}:{resume.checksum}",
                     "name": person or name.rsplit(".", 1)[0],
                     "emails": emails,

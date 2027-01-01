@@ -176,6 +176,13 @@ def test_physical_date_pair_requires_a_unique_interval_and_two_matching_readings
         ("نقش: {t} • محل کار: {c} • بازه: {p}", "۱۳۹۶ تا ۱۴۰", "۱۳۹۶ تا ۱۴۰۱"),
         ("سمت: {t}\nشرکت: {c}\nزمان:\n{p}", "۱۳۹۶ تا ۰۱", "۱۳۹۶ تا ۱۴۰۱"),
         ("نام شرکت: {c}\nعنوان شغلی: {t}\nزمان: {p}", "۱۳۹۶ تا ۰۱", "۱۳۹۶ تا ۱۴۰۱"),
+        ("نقش: {t}\nشرکت: {c}\nسال های خدمت: {p}", "از ۹۶ تا ۱۴۰۱", "از ۱۳۹۶ تا ۱۴۰۱"),
+        (
+            "کارفرما: {c}\nسمت∶ {t}\nبازه زمانی: {p}",
+            "سال ۱۳۹۶ لغایت سال ۱۴۰",
+            "سال ۱۳۹۶ لغایت سال ۱۴۰۱",
+        ),
+        ("Job title: {t}\nCompany: {c}\nDates: {p}", "from 1396 to 401", "from 1396 to 1401"),
     ],
 )
 def test_period_recovered_only_from_repeat_readings_of_the_same_entry(

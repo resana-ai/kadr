@@ -849,3 +849,40 @@ def test_reversed_label_never_uses_another_page_or_replaces_prior_work() -> None
     )
     saved.method = "text"
     assert fields_payload(saved)["experience"]["value"] == entered
+
+
+@pytest.mark.parametrize(
+    ("method", "source", "confidence", "held"),
+    [
+        ("text", "pdf-layout", 0.65, True),
+        ("text", "pattern", 0.98, False),
+        ("text", "pattern", 0.55, True),
+        ("ocr", "ocr", 0.55, False),
+    ],
+)
+def test_pdf_address_confirmation_stays_separate_from_mobile_review(
+    method: str, source: str, confidence: float, held: bool
+) -> None:
+    from kadr_intake.handler import email_from_layout, phone_from_layout
+
+    doc = document(
+        "نام: امید نظری",
+        email=ParsedField(value="o.n@example.test", source=source, confidence=confidence),
+        phone=ParsedField(value="+989122313134", source="pattern", confidence=0.95),
+    )
+    doc.method = method
+    assert email_from_layout(doc) is held
+    assert not phone_from_layout(doc)
+
+
+@pytest.mark.parametrize("origin", ["pdf-layout", "ocr", "pattern", None])
+def test_review_evidence_survives_the_parsed_file_handoff(origin: str | None) -> None:
+    doc = document(
+        "Contact",
+        email=ParsedField(value="person@example.org", source=origin, confidence=0.65),
+        phone=ParsedField(value="+989131118180", source=origin, confidence=0.65),
+    )
+    result = fields_payload(doc)
+    for kind in ("phone", "email"):
+        assert result[kind]["confidence"] == 0.65
+        assert result[kind].get("source") == (origin if origin in {"pdf-layout", "ocr"} else None)

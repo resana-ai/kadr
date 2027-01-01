@@ -104,3 +104,26 @@ def test_large_image_only_resume_still_enters_the_real_ocr_pipeline(size: tuple[
     assert method == "ocr"
     assert len(pages) == 1
     assert "Application review 2837" in pages[0]
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="requires local Tesseract OCR")
+def test_phone_photo_orientation_is_applied_before_recognizing_the_scan() -> None:
+    page = Image.new("L", (1100, 700), 255)
+    draw = ImageDraw.Draw(page)
+    font = ImageFont.load_default(size=40)
+    lines = ["Taylor Brooks", "Operations team", "Project management", "Work history"]
+    for i, line in enumerate(lines):
+        draw.text((65, 70 + i * 92), line, fill=0, font=font)
+    sideways = page.transpose(Image.Transpose.ROTATE_90)
+    exif = Image.Exif()
+    exif[274] = 6
+    photo = io.BytesIO()
+    sideways.save(photo, "JPEG", quality=95, exif=exif)
+    runtime = SimpleNamespace(
+        settings=SimpleNamespace(ocr_command="tesseract", ocr_languages="eng")
+    )
+    pages, method = documents.extract_pages(runtime, photo.getvalue(), "image/jpeg")
+    assert method == "ocr"
+    assert len(pages) == 1
+    assert "Taylor Brooks" in pages[0]
+    assert "Project management" in pages[0]

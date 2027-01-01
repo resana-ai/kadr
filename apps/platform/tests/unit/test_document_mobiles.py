@@ -86,3 +86,100 @@ def test_ambiguous_rtl_digits_require_confirmation_without_swapping(value: str) 
 )
 def test_unambiguous_numbers_preserve_pattern_confidence(value: str) -> None:
     assert contact_fields([value])["phone"]["confidence"] == 0.95
+
+
+@pytest.mark.parametrize(
+    ("layer", "layout"),
+    [
+        ("موبایل: ۹۸۷۶-۵۴۳-۲۱۹۰", "موبایل: ۰۹۱۲-۳۴۵-۶۷۸۹"),
+        ("تلفن همراه: +۹۸۷۶۵۴۳۲۱۹۸۹", "تلفن همراه: +۹۸۹۱۲۳۴۵۶۷۸۹"),
+        ("۹۸۷۶ ۵۴۳ ۲۱۹ ۸۹۰۰", "۰۰۹۸ ۹۱۲ ۳۴۵ ۶۷۸۹"),
+        ("شماره تماس: ٩٨٧٦ ٥٤٣ ٢١٩٠", "شماره تماس: ٠٩١٢ ٣٤٥ ٦٧٨٩"),
+    ],
+)
+def test_grouped_rtl_mobile_requires_independent_evidence(
+    layer: str, layout: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(documents, "_layout_text", lambda _d, _i: layout)
+    assert documents._layout_phone(b"pdf", [layer]) == "+989123456789"
+    assert documents._layout_phone(b"pdf", [layer, layer]) is None
+    assert documents._layout_phone(b"pdf", ["پرونده: " + layer]) is None
+    assert documents._layout_phone(b"pdf", [layer + "@example.test"]) is None
+    assert documents._layout_phone(b"pdf", ["5" + layer]) is None
+
+
+@pytest.mark.parametrize(
+    ("joined", "separate"),
+    [
+        (":لیمیاali.tag+work@EXAMPLE.test", "ali.tag+work@example.test :لیمیا"),
+        (":یکینورتکلا تسپm_3@example.test", "m_3@example.test :یکینورتکلا تسپ"),
+        ("ایمیلmary@example.test", "ایمیل: mary@example.test"),
+    ],
+)
+def test_pdf_label_cannot_become_part_of_a_delivery_address(
+    joined: str, separate: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pages = [joined]
+    fields = contact_fields(pages)
+    monkeypatch.setattr(documents, "_layout_text", lambda _d, _i: separate)
+    documents._pdf_contacts(b"pdf", pages, fields)
+    assert fields["email"] == {
+        "value": contact_fields([separate])["email"]["value"],
+        "source": "pdf-layout",
+        "confidence": 0.65,
+    }
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "",
+        "mary@example.test",
+        "ایمیل: mar@example.test",
+        "ایمیل: mary@another.test",
+        "ایمیل: mary@example.test, second@example.test",
+        "شخص: mary@example.test",
+    ],
+)
+def test_pdf_address_with_no_unambiguous_corroboration_is_omitted(
+    other: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pages = ["ایمیلmary@example.test"]
+    monkeypatch.setattr(documents, "_layout_text", lambda _d, _i: other)
+    fields = contact_fields(pages)
+    documents._pdf_contacts(b"pdf", pages, fields)
+    assert "email" not in fields
+
+
+def test_matching_unicode_mailbox_stays_intact(monkeypatch: pytest.MonkeyPatch) -> None:
+    address = "بهارqa@example.test"
+    monkeypatch.setattr(documents, "_layout_text", lambda _d, _i: address)
+    fields = contact_fields([address])
+    documents._pdf_contacts(b"pdf", [address], fields)
+    assert fields == contact_fields([address])
+
+
+@pytest.mark.parametrize(
+    ("layer", "layout"),
+    [
+        ("۹۸۷۶ ۵۴۳ ۲۱۹۰", "۶۷۸۹ ۳۴۵ ۰۹۱۲"),
+        ("۲۱۹۰-۵۴۳-۹۸۷۶", "۰۹۱۲-۳۴۵-۶۷۸۹"),
+        ("شماره همراه: +۹۸۷۶ ۵۴۳ ۲۱۹ ۸۹", "شماره همراه: ۶۷۸۹ ۳۴۵ ۹۱۲ +۹۸"),
+        ("موبایل: ۸۹۰۰ ۲۱۹ ۵۴۳ ۹۸۷۶", "موبایل: ۰۰۹۸ ۹۱۲ ۳۴۵ ۶۷۸۹"),
+    ],
+)
+def test_pdf_group_traversal_requires_a_unique_mobile(
+    layer: str, layout: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fields = contact_fields([layer])
+    monkeypatch.setattr(documents, "_layout_text", lambda _d, _i: layout)
+    documents._pdf_contacts(b"pdf", [layer], fields)
+    assert fields["phone"] == {"value": "+989123456789", "source": "pdf-layout", "confidence": 0.65}
+    wrong = layout.replace("۳۴۵", "۳۴۴")
+    monkeypatch.setattr(documents, "_layout_text", lambda _d, _i: wrong)
+    assert documents._layout_phone(b"pdf", [layer]) is None
+
+
+def test_ambiguous_group_traversal_is_not_a_contact(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(documents, "_layout_text", lambda _d, _i: "۰۹۱۲ ۳۴۵ ۰۹۸۷")
+    assert documents._layout_phone(b"pdf", ["۲۱۹۰ ۵۴۳ ۷۸۹۰"]) is None

@@ -8,8 +8,22 @@ from PIL import Image, ImageOps
 
 from kadr_common.platform import ParsedDocument, ParsedField
 from kadr_common.text import clean_fa, compact_key, normalize_email, normalize_fa, normalize_phone
-from kadr_intake.image_contacts import _runs, image_contacts
+from kadr_intake.image_contacts import (
+    _EMAIL_LABELS,
+    _PHONE_LABELS,
+    ScanPage,
+    _header_contrast,
+    _label_value,
+    _runs,
+    image_contacts,
+)
 from kadr_intake.ocr import read_png
+from kadr_intake.printed_job import (
+    can_confirm_job,
+    confirm_printed_job,
+    needs_employer_check,
+    recheck_employer,
+)
 from kadr_intake.resume_fields import (
     _COLUMNS,
     _COMPANIES,
@@ -24,9 +38,11 @@ from kadr_intake.resume_fields import (
     _labeled,
     _name,
     _period,
+    _scan_work_line,
     resume_fields,
 )
 from kadr_intake.scan_period import align_text, dotted_columns, right_edge_period
+from kadr_intake.work_block import locate_work_block, read_work_block
 from kadr_intake.work_strip import locate_work_strip, read_work_strip
 
 _FRAGMENT = re.compile(r"(?:^| )(?:[a-z]{2,5}|[A-Z][a-z]{2})(?: |$)")
@@ -110,7 +126,7 @@ def _read_job(doc: ParsedDocument, pixels: bytes, mode: str) -> dict[str, str] |
 
 def _image_bytes(image: Image.Image) -> bytes:
     stream = io.BytesIO()
-    image.save(stream, format="PNG")
+    image.save(stream, format="PNG", compress_level=1)
     return stream.getvalue()
 
 
@@ -193,18 +209,89 @@ def _contact_header(doc: ParsedDocument) -> bool:
     )
 
 
+def _name_prompt(page: str) -> tuple[str, str] | None:
+    first = next((clean_fa(x) for x in page[:600].splitlines() if x.strip()), "")
+    if first.count(":") == 1:
+        left, right = (s.strip().casefold() for s in first.split(":"))
+        for label, value in ((left, right), (right, left)):
+            if label in _NAME_LABELS and (not value or (value.isalpha() and len(value) >= 3)):
+                return _heading(label), value
+    if ":" not in first:
+        for label in ("full name", "نام و نام خانوادگی", "نام و نام‌خانوادگی", "نام کامل"):
+            if first.casefold().startswith(label + " "):
+                value = first[len(label) :].strip()
+                if _name([f"{label}: {value}"], has_contact=True):
+                    return _heading(label), value
+    return None
+
+
+def _latin_identity(doc: ParsedDocument) -> str:
+    email = doc.fields.get("email")
+    if not email or email.source != "pattern" or not isinstance(email.value, str):
+        return ""
+    address = normalize_email(email.value)
+    if not address or doc.pages[0].count("@") != 1:
+        return ""
+    lines = [clean_fa(s) for s in doc.pages[0][:600].splitlines() if s.strip()]
+    if len(lines) < 2 or normalize_email(lines[1]) != address:
+        return ""
+    first = lines[0]
+    if not re.fullmatch(r"[A-Z][A-Za-z]{1,39} [A-Z][A-Za-z]{1,39}", first):
+        return ""
+    tokens = first.casefold().split()
+    if re.split(r"[._-]", address.partition("@")[0]) != tokens:
+        return ""
+    if {"career", "contact", "company", "profile", "resume", "team", "manager"} & set(tokens):
+        return ""
+    return first
+
+
+def _contact_section(doc: ParsedDocument) -> bool:
+    email = doc.fields.get("email")
+    if not email or email.source != "pattern" or not isinstance(email.value, str):
+        return False
+    address = normalize_email(email.value)
+    page = doc.pages[0]
+    if not address or page.count("@") != 1:
+        return False
+    lines = [clean_fa(s).casefold() for s in page[:600].splitlines() if s.strip()]
+    if not lines or _heading(lines[0]) not in {
+        "اطلاعاتتماس",
+        "مشخصاتتماس",
+        "راههایارتباطی",
+        "تماسبامن",
+    }:
+        return False
+    for line in lines[1:4]:
+        if "@" in line:
+            return normalize_email(_label_value(line, _EMAIL_LABELS) or line) == address
+        value = _label_value(line, _PHONE_LABELS) or line
+        if not re.fullmatch(r"[+()\d -]{9,24}", value) or not normalize_phone(value):
+            return False
+    return False
+
+
 def _header_name(
     gray: Image.Image, doc: ParsedDocument, *, require_label: bool = False
 ) -> str | None:
-    header = gray.crop((0, 0, gray.width, min(600, gray.height // 3)))
+    header = _header_contrast(gray.crop((0, 0, gray.width, min(600, gray.height // 3))))
     ink = ImageOps.invert(header).point(lambda v: 255 if v > 125 else 0)
+    widths = ink.resize((1, ink.height), Image.Resampling.BOX).tobytes()
+    for start, stop in _runs([int(v >= 160) for v in widths]):
+        if stop - start <= min(12, max(2, ink.width // 90)):
+            ink.paste(0, (0, start, ink.width, stop))
     bands = list(_runs(ink.getprojection()[1], max(4, gray.height // 225)))
     if len(bands) < 2:
         return None
     top, bottom = bands[0]
     below, end = bands[1]
     height = bottom - top
-    if not (12 <= height <= 130 and below - bottom >= 8 and height >= 1.25 * (end - below)):
+    prompt = _name_prompt(doc.pages[0])
+    label, fragment = prompt or ("", "")
+    latin = "" if label else _latin_identity(doc)
+    require_label = require_label or bool(label)
+    ratio = 0.9 if label else 1.25
+    if not (12 <= height <= 130 and below - bottom >= 8 and height >= ratio * (end - below)):
         return None
     box = ink.crop((0, top, ink.width, bottom)).getbbox()
     if not box:
@@ -216,22 +303,37 @@ def _header_name(
     first = _image_bytes(ImageOps.expand(line, border=20, fill=255))
     enlarged = line.resize((line.width * 2, line.height * 2), Image.Resampling.LANCZOS)
     second = _image_bytes(ImageOps.expand(enlarged, border=24, fill=255))
-    one = clean_fa(_read(first, "7"))
-    if one:
-        two = clean_fa(_read(second, "6"))
-        if not two and require_label and one.count(":") == 1 and _labeled(one, _NAME_LABELS):
-            if clean_fa(_read(first, "13")) != one:
-                return None
-            two = clean_fa(_read(second, "8"))
+    english = bool(latin or (label and label.isascii()))
+    if english:
+        one = clean_fa(read_png(first, "eng", "6")[:4000].decode("utf-8", errors="replace"))
+        two = clean_fa(read_png(second, "eng", "11")[:4000].decode("utf-8", errors="replace"))
     else:
-        one = clean_fa(_read(first, "13"))
-        two = clean_fa(_read(second, "8"))
+        one = clean_fa(_read(first, "7"))
+        if one:
+            two = clean_fa(_read(second, "6"))
+            if not two and require_label and one.count(":") == 1 and _labeled(one, _NAME_LABELS):
+                if clean_fa(_read(first, "13")) != one:
+                    return None
+                two = clean_fa(_read(second, "8"))
+        else:
+            one = clean_fa(_read(first, "13"))
+            two = clean_fa(_read(second, "8"))
     if not one or one != two:
         return None
-    if require_label and (one.count(":") != 1 or not _labeled(one, _NAME_LABELS)):
+    if latin and one != latin:
         return None
-    result = _name([one], has_contact=True)
-    if not result or not re.fullmatch(r"[\u0621-\u06ff\u200c ]+", result):
+    if not latin and require_label and (one.count(":") != 1 or not _labeled(one, _NAME_LABELS)):
+        return None
+    if label and label not in {_heading(part) for part in one.split(":")}:
+        return None
+    result = latin or _name([one], has_contact=True)
+    alphabet = r"[a-zA-Z ]+" if english else r"[\u0621-\u06ff\u200c ]+"
+    if not result or not re.fullmatch(alphabet, result):
+        return None
+    if fragment and not (
+        fragment.casefold() in {word.casefold() for word in result.split()}
+        or compact_key(fragment) == compact_key(result)
+    ):
         return None
     key = compact_key(result)
     if set(result.split()) & {
@@ -259,18 +361,22 @@ def _header_name(
             ):
                 return None
     lines = [clean_fa(line) for line in doc.pages[0][:4000].splitlines() if line.strip()][:10]
+    remaining = lines[1:] if prompt else lines
     if not lines or any(
-        compact_key(label) != key for line in lines if (label := _labeled(line, _NAME_LABELS))
+        compact_key(value) != key for line in remaining if (value := _labeled(line, _NAME_LABELS))
     ):
         return None
-    if require_label and any(
-        _labeled(row, _NAME_LABELS) or key in compact_key(row)
-        for row in [clean_fa(x) for x in doc.pages[0].splitlines() if x.strip()][1:]
-    ):
-        return None
-    if ":" not in one and not (
-        _header_context(lines[0], jobs)
-        or (set(result.split()) & set(lines[0].split()) and re.search("[a-zA-Z]", lines[0]))
+    if require_label or latin or _contact_section(doc):
+        tail = [clean_fa(x) for x in doc.pages[0].splitlines() if x.strip()][2 if latin else 1 :]
+        if any(_labeled(row, _NAME_LABELS) or key in compact_key(row) for row in tail):
+            return None
+    if (
+        not latin
+        and ":" not in one
+        and not (
+            _header_context(lines[0], jobs)
+            or (set(result.split()) & set(lines[0].split()) and re.search("[a-zA-Z]", lines[0]))
+        )
     ):
         return None
     return result
@@ -661,7 +767,7 @@ def _year_row(page: str, *, partial: bool) -> _YearRow | None:
     if len(lines) > 200 or len(headings) != 1 or headings[0] + 1 >= len(lines):
         return None
     index = headings[0]
-    columns = _work_columns(lines[index + 1 : index + 5])
+    columns = _work_columns([_scan_work_line(line) for line in lines[index + 1 : index + 5]])
     if not columns:
         return None
     title, company, period, layout, length = columns
@@ -689,7 +795,12 @@ def _year_row(page: str, *, partial: bool) -> _YearRow | None:
         return None
     if compact_key(title) == compact_key(company):
         return None
-    match = _TERM.fullmatch(normalize_fa(period))
+    match = re.fullmatch(
+        r"(?:از *|from +)?(?:سال *)?([0-9]{1,5}) *(?:تا|لغایت|to|[-‐‑–—−]) *"
+        r"(?:سال *)?([0-9]{1,5})",
+        normalize_fa(period),
+        re.I,
+    )
     if not match:
         return None
     years = (match[1], match[2])
@@ -760,7 +871,8 @@ def _confirm_heading(gray: Image.Image, evidence: tuple[str, dict[str, str]]) ->
 
 
 def image_resume(doc: ParsedDocument, raw: bytes) -> ParsedDocument:
-    doc = image_contacts(doc, raw)
+    scan = ScanPage(raw)
+    doc = image_contacts(doc, scan)
     if (
         doc.method != "ocr"
         or doc.status != "parsed"
@@ -772,11 +884,11 @@ def image_resume(doc: ParsedDocument, raw: bytes) -> ParsedDocument:
         return doc
     page = doc.pages[0][:20000]
     marked = bool(re.search(r"سوابق|سابقه کاری|مدت اشتغال|کارفرما", clean_fa(page)))
-    original = _single_job(doc)
+    known = resume_fields(doc)
+    original = _one_job(known.get("experience"))
     evidence = _work_row(page, original)
     section = None if marked or original else _dated_history(page)
     damaged = None
-    known = resume_fields(doc)
     missing = "experience" not in known
     year_count = len(_YEAR.findall(normalize_fa(page)))
     partial = _year_row(doc.pages[0], partial=True) if missing and year_count == 1 else None
@@ -795,6 +907,13 @@ def image_resume(doc: ParsedDocument, raw: bytes) -> ParsedDocument:
         strip = locate_work_strip(
             doc.pages[0], supplied.value if supplied and isinstance(supplied.value, str) else None
         )
+    block = None
+    if missing and year_count <= 2 and not (partial or evidence or damaged or strip):
+        block = locate_work_block(doc.pages[0], allow_damaged=True)
+        if block and year_count == 2:
+            lines = [clean_fa(s) for s in page.splitlines() if s.strip()]
+            if _missing_work_value(lines):
+                block = None
     try_job = (
         any(_mixed(original[key]) for key in ("title", "company"))
         if original
@@ -802,14 +921,17 @@ def image_resume(doc: ParsedDocument, raw: bytes) -> ParsedDocument:
     )
     first = next((clean_fa(x) for x in page[:600].splitlines() if x.strip()), "")
     damaged_period = year_count < 2 and missing
-    labeled_only = damaged_period or not (
-        marked or ("experience" in known and _header_context(first, known["experience"]))
+    labeled_only = not _contact_section(doc) and (
+        damaged_period
+        or not (marked or ("experience" in known and _header_context(first, known["experience"])))
     )
     try_name = (
         "name" not in known
         and bool(known.keys() & {"phone", "email"})
         and (
             not labeled_only
+            or _name_prompt(page)
+            or _latin_identity(doc)
             or (
                 damaged_period
                 and (
@@ -824,16 +946,23 @@ def image_resume(doc: ParsedDocument, raw: bytes) -> ParsedDocument:
             or _contact_header(doc)
         )
     )
+    check_employer = bool(
+        original and needs_employer_check(original) and can_confirm_job(doc.pages[0])
+    )
+    check_print = missing and not partial and can_confirm_job(doc.pages[0])
     if not (
-        try_name or (try_job and (marked or evidence or section or partial or damaged or strip))
+        try_name
+        or check_print
+        or check_employer
+        or block
+        or (try_job and (marked or evidence or section or partial or damaged or strip))
     ):
         return doc
     fields = dict(doc.fields)
     try:
-        with Image.open(io.BytesIO(raw), formats=["PNG", "JPEG"]) as image:
-            if image.width * image.height > 10000000 or max(image.size) > 6000:
-                return doc
-            gray = image.convert("L")
+        gray = scan.gray
+        if gray is None:
+            return doc
         if partial:
             if job := _confirm_period(gray, partial):
                 fields["experience"] = job
@@ -843,8 +972,14 @@ def image_resume(doc: ParsedDocument, raw: bytes) -> ParsedDocument:
         elif strip:
             if job := read_work_strip(gray, strip, _read):
                 fields["experience"] = job
+        elif block:
+            person = known.get("name")
+            candidate = person.value if person and isinstance(person.value, str) else ""
+            if job := read_work_block(gray, block, candidate, _read):
+                fields["experience"] = job
         elif (
             try_job
+            and (marked or evidence or section or partial or damaged or strip)
             and (job := _history(gray, doc, original, page))
             and (
                 marked
@@ -854,6 +989,16 @@ def image_resume(doc: ParsedDocument, raw: bytes) -> ParsedDocument:
             )
         ):
             fields["experience"] = job
+        if check_employer and original and "experience" not in fields:
+            person = known.get("name")
+            candidate = person.value if person and isinstance(person.value, str) else ""
+            if job := recheck_employer(gray, doc.pages[0], candidate, original):
+                fields["experience"] = job
+        if check_print and "experience" not in fields:
+            person = known.get("name")
+            candidate = person.value if person and isinstance(person.value, str) else ""
+            if job := confirm_printed_job(gray, doc.pages[0], candidate, _read):
+                fields["experience"] = job
         if try_name and (
             name := _header_name(
                 gray, doc.model_copy(update={"fields": fields}), require_label=labeled_only
