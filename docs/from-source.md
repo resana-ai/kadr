@@ -23,6 +23,20 @@ The [Makefile](../Makefile) starts the [Compose services](../compose.yaml), wait
 | [Careers site](http://localhost:3100/c/diginow) | A separate browser profile can browse the seeded company. |
 | [Mailpit](http://localhost:8025) | Development messages stay in the private sink. |
 
+## Preview the standalone recruiter app
+
+Use a free port for the web build when Compose already owns port 3000. Run these commands from the repository root after installing the workspace packages.
+
+```bash
+pnpm --dir apps/web run build --webpack
+PORT=3107 pnpm --dir apps/web run preview
+```
+
+Open [sign-in](http://localhost:3107/signin) and [documentation](http://localhost:3107/docs). Check [Persian sign-in](http://localhost:3107/fa/signin) and [Persian documentation](http://localhost:3107/fa/docs) in a second browser profile. Follow a link into a feature guide and use Back to return. The preview serves the compiled web app. Signing in also needs the development services and a callback registered for the preview origin.
+
+> [!TIP]
+> The preview copies the public files and compiled assets into the standalone directory, then listens on `localhost`. Binding the standalone process directly to `127.0.0.1` can cause English pages to redirect repeatedly. Stop the process with Ctrl+C before rebuilding. The container keeps its own network settings.
+
 ## Review a private application
 
 1. Open **Jobs** and create a draft. Check **Drafts** before trying another save after a connection problem. Retrying an unchanged submission can recover the existing job. Beginning a separate submission can create another job.
