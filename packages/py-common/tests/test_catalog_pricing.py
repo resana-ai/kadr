@@ -72,3 +72,28 @@ def test_native_sampling_only_for_an_opted_in_reasoning_model() -> None:
     assert chat_models(entries[1:], pinned) == []
     assert chat_models([{**fixture, "pricing": {"prompt": "0.01"}}], pinned) == []
     assert chat_models(entries, ModelCatalogSettings(chat_allowlist=["vendor/*"])) == []
+
+
+def test_embedding_retirement_keeps_the_free_policy_and_stable_order() -> None:
+    base = {
+        "architecture": {"output_modalities": ["embeddings"]},
+        "pricing": {"prompt": "0"},
+        "context_length": 4096,
+    }
+    paid = {**base, "id": "vendor/paid", "pricing": {"prompt": "0.003"}}
+    alias = {**base, "id": "vendor/alias:free", "alias_target": "vendor/paid"}
+    chat = {**base, "id": "vendor/chat:free", "architecture": {"output_modalities": ["text"]}}
+    other = [paid, alias, chat, {**base, "id": "vendor/untagged"}]
+    small = {**base, "id": "vendor/small:free"}
+    large = {**base, "id": "vendor/large:free", "context_length": 16384}
+    newer = {**base, "id": "vendor/new:free", "created": 100}
+    entries = [small, *other, newer, large]
+    settings = ModelCatalogSettings()
+    expected = ["vendor/large:free", "vendor/new:free", "vendor/small:free"]
+    assert embedding_models(entries, settings) == expected
+    assert embedding_models(reversed(entries), settings) == expected
+    limited = ModelCatalogSettings(max_embedding_models=1)
+    assert embedding_models(entries, limited) == ["vendor/large:free"]
+    assert embedding_models([*other, small], limited) == ["vendor/small:free"]
+    assert embedding_models(other, settings) == []
+    assert embedding_models([*other, newer], settings) == ["vendor/new:free"]

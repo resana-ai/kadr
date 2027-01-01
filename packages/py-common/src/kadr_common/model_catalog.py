@@ -185,6 +185,15 @@ def _fill_embedding(
     provider["models"] = embedding_models(
         entries, settings, free_only=bool(provider.get("require_free"))
     )
+    if not provider["models"]:
+        log.warning(
+            "model_catalog.embeddings_disabled",
+            provider=provider.get("name"),
+            available=len(entries),
+            require_free=bool(provider.get("require_free")),
+            reason="no_eligible_models",
+        )
+        return
     log.info("model_catalog.embeddings", provider=provider.get("name"), models=provider["models"])
 
 

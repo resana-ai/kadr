@@ -24,6 +24,14 @@ The free model ids listed in `.env.dev` and the test configuration were retired 
 - Quality is protected by the JSON-schema validation, repair and fallback of 0004, not by hand-picking models; evals keep running against whatever the catalog yields.
 - Resana Core v2's router (catalog snapshot, routes such as `fast` and `smart`) replaces this start-up step in phase 2.
 
+## When a free embedding model retires
+
+The [embedding catalogue](https://openrouter.ai/api/v1/embeddings/models) and the chat catalogue change independently. A successful embedding response can contain only paid models. In that case, keep `require_free` enabled. The resolver emits `model_catalog.embeddings_disabled` with the provider name, catalogue size and reason `no_eligible_models`. It clears the embedding setting and retains eligible chat models. A failed HTTP request still stops startup when the catalogue is required.
+
+In the platform, the direct embedding endpoint returns HTTP 503 with `ai_unavailable` until a provider is configured. Vector collections can still use the local hashing embedder. That retrieval path does not call a paid provider. When a qualifying free model returns, restart the platform and worker to refresh both catalogues. Check the reported model before comparing search results.
+
+The live integration suite compares each selection against the prices and capabilities in the same response. A separate retirement test covers ordering, limits, removal and return of a free model even when the current catalogue only offers paid models.
+
 ## Short job drafts on slower models
 
 For a single-language job composed of 2–12 distinct short lines, `KADR_COMPACT_JOB_DRAFT=1` enables one structured response that assigns each numbered line to duties, required skills, preferences or omissions. Each source number must appear exactly once. The application preserves the editor's wording, renders localised section titles and checks the original lines for unsafe wording. It keeps the model and prompt version with the draft. There are no invented salary figures, contact links or automatic rejection questions. A recruiter must confirm suggestions.

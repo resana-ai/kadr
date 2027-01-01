@@ -1,5 +1,6 @@
 import json
 import os
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -81,14 +82,37 @@ def test_prefer_deny_limit_and_context(catalog: dict[str, list[dict[str, Any]]])
     assert chat_models(entries, ModelCatalogSettings(min_context=huge)) == []
 
 
+def _expected_embeddings(entries: list[dict[str, Any]]) -> list[str]:
+    default = ["embeddings"]
+    eligible = [
+        e
+        for e in entries
+        if e["id"].endswith(":free")
+        and not e["id"].startswith("~")
+        and not e.get("alias_target")
+        and "embeddings" in ((e.get("architecture") or {}).get("output_modalities") or default)
+        and "prompt" in (e.get("pricing") or {})
+        and all(Decimal(str(value)) == 0 for value in e["pricing"].values())
+    ]
+    eligible.sort(
+        key=lambda e: (-int(e.get("context_length") or 0), -int(e.get("created") or 0), e["id"])
+    )
+    return [e["id"] for e in eligible]
+
+
 def test_embedding_models(catalog: dict[str, list[dict[str, Any]]]) -> None:
     entries = catalog["embeddings"]
-    chosen = embedding_models(entries, ModelCatalogSettings())
-    assert chosen
+    settings = ModelCatalogSettings()
+    assert entries
+    assert embedding_models(entries, settings, free_only=False)
+    expected = _expected_embeddings(entries)
+    chosen = embedding_models(entries, settings)
+    assert chosen == expected[: settings.max_embedding_models]
     assert all(i.endswith(":free") for i in chosen)
     contexts = [next(e["context_length"] for e in entries if e["id"] == i) for i in chosen]
     assert contexts == sorted(contexts, reverse=True)
-    assert len(embedding_models(entries, ModelCatalogSettings(max_embedding_models=1))) == 1
+    limited = embedding_models(entries, ModelCatalogSettings(max_embedding_models=1))
+    assert limited == expected[:1]
 
 
 def test_live_catalog_fills_free_models() -> None:
@@ -100,14 +124,30 @@ def test_live_catalog_fills_free_models() -> None:
             {"name": "openrouter", "base_url": CATALOG_URL, "require_free": True, "models": []}
         ),
     }
-    with httpx.Client(timeout=30) as client:
-        out = resolve(env, client, ModelCatalogSettings(required=True))
+    observed: list[dict[str, Any]] = []
+
+    def capture(response: httpx.Response) -> None:
+        if response.url.path.endswith("/embeddings/models"):
+            response.raise_for_status()
+            response.read()
+            observed.extend(response.json()["data"])
+
+    settings = ModelCatalogSettings(required=True)
+    with httpx.Client(timeout=30, event_hooks={"response": [capture]}) as client:
+        out = resolve(env, client, settings)
     chat = json.loads(out["PLATFORM_LLM_PROVIDERS"])[0]["models"]
-    assert 0 < len(chat) <= ModelCatalogSettings().max_models
+    assert 0 < len(chat) <= settings.max_models
     assert all(m["id"].endswith(":free") for m in chat)
     assert all(m["structured"] in ("json_schema", "json_object", "tools") for m in chat)
-    embedding = json.loads(out["PLATFORM_EMBEDDING_PROVIDER"])["models"]
-    assert all(m.endswith(":free") for m in embedding)
+    assert observed
+    expected = _expected_embeddings(observed)[: settings.max_embedding_models]
+    raw = out["PLATFORM_EMBEDDING_PROVIDER"]
+    if expected:
+        provider = json.loads(raw)
+        assert provider["require_free"] is True
+        assert provider["models"] == expected
+    else:
+        assert raw == ""
 
 
 def test_configured_models_are_kept_without_a_catalog_call() -> None:
