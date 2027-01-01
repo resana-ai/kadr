@@ -10,6 +10,7 @@ import { formatNumber } from "@resana/ui/jalali";
 import { useToast } from "@resana/ui/toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, Columns3, Download, Filter, Flag, Keyboard, List, Lock, Search, Sparkles, ThumbsUp } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Fragment, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApplicationPanel } from "@/components/application/application-panel";
@@ -33,7 +34,7 @@ interface BoardData {
 const PAGE_SIZE = 25;
 const BANDS = ["A", "B", "C", "insufficient"] as const;
 
-export function Board({ job, initial, openApplication }: { job: Job; initial: BoardData; openApplication?: string | null }) {
+export function Board({ job, initial }: { job: Job; initial: BoardData }) {
   const t = useTranslations("pipeline");
   const common = useTranslations("common");
   const cats = useTranslations("stageCategory");
@@ -45,7 +46,10 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
   const [q, setQ] = useState("");
   const [bands, setBands] = useState<string[]>([]);
   const [reviewOnly, setReviewOnly] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(openApplication ?? null);
+  const applications = useSearchParams().getAll("app");
+  const linked = applications.length === 1 && applications[0] && /^app_[0-9A-Z]+$/.test(applications[0]) ? applications[0] : null;
+  const [localId, setOpenId] = useState<string | null>(null);
+  const openId = linked ?? localId;
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Card | null>(null);
@@ -56,6 +60,25 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
   const [picked, setPicked] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
   const refs = useRef(new Map<string, HTMLButtonElement>());
+  const search = useRef<HTMLInputElement>(null);
+  const restoreCard = useRef<string | null>(null);
+
+  function closeApplication() {
+    restoreCard.current = openId;
+    setOpenId(null);
+    if (!linked) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("app") !== linked) return;
+    url.searchParams.delete("app");
+    window.history.replaceState(null, "", url.href);
+  }
+
+  useEffect(() => {
+    if (openId || !restoreCard.current) return;
+    const target = refs.current.get(restoreCard.current) ?? search.current;
+    restoreCard.current = null;
+    target?.focus();
+  }, [openId]);
 
   const { data } = useQuery({
     queryKey: ["board", job.id],
@@ -245,7 +268,7 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
             <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
               <span className="sr-only">{t("search")}</span>
               <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" strokeWidth={1.75} aria-hidden />
-              <Input value={q} onChange={(e) => { setPageIndex(0); setQ(e.target.value); }} placeholder={t("search")} className="h-9 ps-9" />
+              <Input ref={search} value={q} onChange={(e) => { setPageIndex(0); setQ(e.target.value); }} placeholder={t("search")} className="h-9 ps-9" />
             </label>
             {job.capabilities.export ? (
               <Button variant="ghost" size="sm" onClick={exportAll} loading={exporting} disabled={filtered.length === 0} icon={<Download className="size-4" strokeWidth={1.75} aria-hidden />}>
@@ -496,9 +519,10 @@ export function Board({ job, initial, openApplication }: { job: Job; initial: Bo
         </div>
       )}
 
-      <Dialog open={openId !== null} onClose={() => setOpenId(null)} side title={t("applicationFor", { job: job.title })} closeLabel={common("close")}>
+      <Dialog open={openId !== null} onClose={closeApplication} side title={t("applicationFor", { job: job.title })} closeLabel={common("close")}>
         {openId ? (
           <ApplicationPanel
+            key={openId}
             applicationId={openId}
             stages={stages.map((s) => ({ id: s.id, name: stageName(s, locale), category: s.category }))}
             team={job.team}

@@ -6,8 +6,8 @@ import { Board } from "@/components/pipeline/board";
 import { apiGet, apiGetAll } from "@/lib/api/server";
 import type { Card, Job, Pipeline } from "@/lib/types";
 
-async function PipelineBoard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ app?: string }> }) {
-  const [{ id }, { app }] = await Promise.all([params, searchParams]);
+async function PipelineBoard({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const [job, pipeline, cards] = await Promise.all([
     apiGet<Job>(`/v1/jobs/${id}`),
     apiGet<Pipeline>(`/v1/jobs/${id}/pipeline`),
@@ -44,7 +44,7 @@ async function PipelineBoard({ params, searchParams }: { params: Promise<{ id: s
           headcount: job.headcount ?? null,
         }}
       />
-      <Board job={job} initial={{ pipeline, cards }} openApplication={app && /^app_[0-9A-Z]+$/.test(app) ? app : null} />
+      <Board job={job} initial={{ pipeline, cards }} />
     </div>
   );
 }
@@ -59,10 +59,10 @@ function BoardSkeleton() {
   );
 }
 
-export default function PipelinePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ app?: string }> }) {
+export default function PipelinePage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <Suspense fallback={<BoardSkeleton />}>
-      <PipelineBoard params={params} searchParams={searchParams} />
+      <PipelineBoard params={params} />
     </Suspense>
   );
 }
