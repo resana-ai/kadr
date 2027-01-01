@@ -314,6 +314,53 @@ def _wrapped_period(line: str) -> tuple[str, str, str] | None:
     return (title, employer, dates) if _period(dates) else None
 
 
+_QUALIFICATION_KEYS = {
+    "training",
+    "certifications",
+    "academicbackground",
+    "qualifications",
+    "courses",
+    "awards",
+}
+_WORK_SENTENCE = re.compile(
+    r"([a-z][a-z .&'’-]{1,119}) at ([a-z][a-z0-9 .&'’-]{1,119}) "
+    r"from ([0-9]{4}(?: to | *[-–—] *)(?:[0-9]{4}|present))\.?",
+    re.I,
+)
+_NON_ROLE = re.compile(
+    r"^(?:(?:i|we|studied|worked|graduated|trained|attended|interned|master of|"
+    r"bachelor of|certificate in|bsc|msc|phd|diploma)(?: |$)|"
+    r"(?:study|training|degree|course|courses|certificate|university|school|"
+    r"experience|project|projects|student|title)$)",
+    re.I,
+)
+
+
+def _sentence_job(line: str) -> tuple[str, str, str] | None:
+    words = line.casefold()
+    if words.count(" at ") != 1 or words.count(" from ") != 1:
+        return None
+    job = _WORK_SENTENCE.fullmatch(line)
+    if not job:
+        return None
+    role, company, period = job.groups()
+    if (
+        min(len(compact_key(v)) for v in (role, company)) < 3
+        or compact_key(role) == compact_key(company)
+        or _NON_ROLE.search(role)
+        or any(
+            text.casefold() in _LABELS or _heading(text) in _HISTORY_KEYS | _OTHER_KEYS
+            for text in (role, company)
+        )
+        or re.search(r"\b[0-9]{4}\b", company)
+        or not (years := _period(period))
+        or not years[0].startswith(("19", "20"))
+        or not period.startswith(years[0])
+    ):
+        return None
+    return role, company, period
+
+
 def _jobs(
     lines: list[str], *, scan: bool = False, in_history: bool = False, text_layer: bool = False
 ) -> list[dict[str, str]]:
@@ -331,16 +378,21 @@ def _jobs(
 
     lines = _work_lines(lines, text_layer=text_layer)
     labeled = _work_labels(lines)
+    sentence_section = False
     allow_header_match = True
     for i, line in enumerate(lines):
         if len(entries) >= 12:
             break
         key = _heading(line)
         if key in _HISTORY_KEYS:
+            sentence_section = True
             in_history = True
         elif key in _OTHER_KEYS:
             in_history = False
             allow_header_match = False
+            sentence_section = False
+        elif line.endswith(":") or key in _QUALIFICATION_KEYS:
+            sentence_section = False
         if i in labeled:
             record(*labeled[i])
         if (
@@ -372,6 +424,8 @@ def _jobs(
                 if text_layer and in_history and line.count("|") == 2:
                     dates = _displaced_period(dates)
                 record(parts[0], parts[1], dates)
+        elif sentence_section and (sentence := _sentence_job(line)):
+            record(*sentence)
         elif " در " in line and line.endswith(" از") and in_history:
             prefix = _YEAR_RANGE.match(to_ascii_digits(line))
             if prefix and line[prefix.end() :].startswith(" "):
