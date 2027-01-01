@@ -7,7 +7,7 @@
 Kadr is an applicant tracking system for teams that want to explain each decision. Draft a role with AI, collect applications and compare the evidence against agreed criteria. Every stage gives the next reviewer a clear starting point.
 
 <p align="center">
-<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="13 Guides" height="28"></a>
+<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="15 Guides" height="28"></a>
 <a href="docs/guide/en/interfaces.md#http-operations"><img src="docs/guide/badges/interfaces.svg" alt="281 API" height="28"></a>
 <a href="docs/guide/en/agents.md#registered-workflows"><img src="docs/guide/badges/agents.svg" alt="2 Workflows" height="28"></a>
 <a href="docs/guide/en/interfaces.md#mcp-tools"><img src="docs/guide/badges/tools.svg" alt="130 MCP tools" height="28"></a>
@@ -22,7 +22,7 @@ Kadr is an applicant tracking system for teams that want to explain each decisio
 </p>
 
 <p align="center">
-<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual</a>
+<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual (open from checkout)</a>
 </p>
 
 <p align="center">
@@ -48,7 +48,9 @@ Follow every application from a private draft to a reviewed offer. Applicant tra
 
 Hire two support engineers. Draft the opening, add one essential screening question and inspect the form as a candidate. After the first application arrives, compare the evidence with the same criteria used for the next person.
 
-![Kadr workspace in English](docs/images/workspace.png)
+**[Find the Senior Product Designer draft among eight jobs.](docs/guide/en/features.md#topic-job-drafts)**
+
+![Find the Senior Product Designer draft among eight jobs.](docs/images/workspace.png)
 
 ### Follow the workflow
 
@@ -60,38 +62,42 @@ Hire two support engineers. Draft the opening, add one essential screening quest
 | 2 | [Find applicants and plan follow-up](docs/guide/en/features.md#topic-applicant-inbox) | Check whether a transfer already exists before scheduling another follow-up. |
 | 3 | [Review and compare evidence](docs/guide/en/features.md#topic-screening-review) | Compare the recorded evidence with the confirmed criteria. Correct a mismatch in the assessment. |
 
-**[Follow ten applications across stages, with names hidden during screening.](docs/guide/en/features.md)**
+**[Follow ten applications on the board, with three names hidden in Screening.](docs/guide/en/features.md#topic-application-pipeline)**
 
-![Follow ten applications across stages, with names hidden during screening.](docs/images/workflow.png)
+![Follow ten applications on the board, with three names hidden in Screening.](docs/images/workflow.png)
 
 > [!TIP]
 > **The timeline shows the intended person and role.** Reserve screenings against the workspace plan before processing a batch. When an upload is interrupted, inspect the ticket and reservation first. A ZIP may hit the intake service limit earlier than the plan limit.
 
 Free includes 100 AI screenings per month. Team includes 1,000 and costs 39,000,000 IRR a month. Active reservations count against the current allowance. A plan change preserves reservations. ZIP uploads respect the lower of the plan and service limits.
 
-**[Review an applicant’s résumé, skills and recent role before opening the application.](docs/guide/en/features.md)**
+**[Review the extracted skills and unverified work history, then open the application to check the original résumé.](docs/guide/en/features.md#topic-candidate-directory)**
 
-![Review an applicant’s résumé, skills and recent role before opening the application.](docs/images/detail.png)
+![Review the extracted skills and unverified work history, then open the application to check the original résumé.](docs/images/detail.png)
 
 ### Bring an existing shortlist into a job
 
-Choose a job in **Imports**, then attach a CSV or a ZIP of résumés. For a spreadsheet, check the first rows against the column names. Map **Full name** and either **Email** or **Phone** before you start. Use import history to [review unreadable files and possible duplicates](docs/guide/en/features.md#topic-import-candidates) before uploading a second time.
+Choose a job in **Imports**, then attach a CSV or a ZIP of résumés. For a spreadsheet, compare the first rows with the column names. Map **Full name** and either **Email** or **Phone**. Review import history for unreadable files and possible duplicates before uploading a second time.
 
-![A mapped CSV with three candidates, a destination job and the import history.](docs/images/spreadsheet.png)
+**[Check the destination job and three rows of mapped CSV data before starting the first import.](docs/guide/en/features.md#topic-import-candidates)**
+
+![Check the destination job and three rows of mapped CSV data before starting the first import.](docs/images/spreadsheet.png)
 
 ### Find the person behind an application
 
-Use the candidate directory to find someone who applied to more than one role. Open the relevant application before taking action. Each application has its own history and stage.
+Search the Candidates directory for someone whose name you can see. Open the profile, choose the application for the right job and follow it into the pipeline. A person can have several applications, each with its own stage.
 
-**[Find candidates by skill, tag or city.](docs/guide/en/features.md)**
+**[Find candidates by skill, tag or city.](docs/guide/en/features.md#topic-candidate-directory)**
 
 ![Find candidates by skill, tag or city.](docs/images/page.png)
 
 ### Give the interview team a common question
 
-Open **Jobs → Interview guides** and choose a stage. For a backend role, ask how the applicant would roll out a schema change without downtime. Add a follow-up about when to stop the rollout. Each interviewer can now [rate the same skills and record the evidence](docs/guide/en/features.md#topic-interview-scorecards).
+Open **Jobs → Interview guides** and choose a stage. For a backend role, ask how the applicant would roll out a schema change without downtime. Follow up by asking when they would stop the rollout. Have each interviewer rate the same skills and record the evidence behind each score.
 
-![Stage-specific questions, interview duration and attributes in an engineering interview guide.](docs/images/interview-guide.png)
+**[Review the screening questions and the two attributes interviewers will rate for a backend engineering role.](docs/guide/en/features.md#topic-interview-scorecards)**
+
+![Review the screening questions and the two attributes interviewers will rate for a backend engineering role.](docs/images/interview-guide.png)
 
 ## AI agents and human review
 
@@ -105,7 +111,7 @@ Open Copilot in the relevant account. Try this request against a record you can 
 <p align="center"><img src="docs/guide/figures/ai.svg" alt="Request, assistant and review in Kadr" width="624"></p>
 
 > [!NOTE]
-> Show the open roles in Kadr. Which applications need my review? Give the source for each number and leave the pipeline where it is.
+> For each open role in Kadr, show the total number of applications, how many are new and how many need review. Leave the pipeline unchanged.
 
 Choose **Search Kadr roles** in the workflow guide. The registered agent is `resana.hire_copilot`. This sequence uses registered tools. Check the résumé excerpt against the original file. A missing date is a question to resolve with the applicant. A screening suggestion never substitutes for an accountable decision.
 
@@ -136,13 +142,15 @@ sequenceDiagram
 
 ### Preview a rule before it runs
 
-In **Settings → Automation**, choose **An application arrives** and select the application owner as the recipient. Write the reminder, then choose **Try on past applications**. Review which records matched and whether the rule would send a message. In this preview the rule matches all eight applications from the last 90 days. The preview sends nothing.
+In **Settings → Automation**, choose **An application arrives** and select the application owner as the recipient. Write the reminder and choose **Try on past applications**. Check which records match and how many messages would be sent. In this example all eight applications from the last 90 days match. The preview sends nothing.
 
-![A team reminder with a historical trial, the recipient and a human review option.](docs/images/automation.png)
+**[Preview a reminder to the application owner against eight past applications without sending a message.](docs/guide/en/features.md#topic-automation-rules)**
 
-**[Check the job funnel, screening criteria and hiring team before publishing a role.](docs/guide/en/features.md)**
+![Preview a reminder to the application owner against eight past applications without sending a message.](docs/images/automation.png)
 
-![Check the job funnel, screening criteria and hiring team before publishing a role.](docs/images/context.png)
+**[Check the hiring team and pending screening criteria on a draft role before publication.](docs/guide/en/features.md#topic-publish-jobs)**
+
+![Check the hiring team and pending screening criteria on a draft role before publication.](docs/images/context.png)
 
 ## System design
 
@@ -172,7 +180,7 @@ flowchart LR
 
 </details>
 
-**281 documented HTTP operations** · **130 MCP tools** · **2 guided workflows** · **13 feature guides**
+**281 documented HTTP operations** · **130 MCP tools** · **2 guided workflows** · **15 feature guides**
 
 Use the [interface inventory](docs/guide/en/interfaces.md) to identify the operation and its product. The [interactive reference](apps/web/public/reference/index.html) includes the exported request and response definitions. A registered tool still needs the relevant user's access and an enabled product.
 

@@ -8,7 +8,7 @@ Hire two support engineers. Draft the opening, add one essential screening quest
 
 ## Try this request
 
-> Show the open roles in Kadr. Which applications need my review? Give the source for each number and leave the pipeline where it is.
+> For each open role in Kadr, show the total number of applications, how many are new and how many need review. Leave the pipeline unchanged.
 
 Open Copilot and check the active account, product and workspace. Choose a record you can inspect yourself. If several records match, identify the intended one before continuing.
 

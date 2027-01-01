@@ -22,7 +22,7 @@ Check the résumé excerpt against the original file. A missing date is a questi
 
 ## Ask the assistant
 
-> Show the open roles in Kadr. Which applications need my review? Give the source for each number and leave the pipeline where it is.
+> For each open role in Kadr, show the total number of applications, how many are new and how many need review. Leave the pipeline unchanged.
 
 [Trace the workflow](agents.md) and compare the evidence with the original record. Use the account with the required authority to decide a pending request.
 

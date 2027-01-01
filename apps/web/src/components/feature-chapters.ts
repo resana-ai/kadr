@@ -25,6 +25,16 @@ export const chapters = [
     "fa": "صندوق متقاضیان و پیگیری"
   },
   {
+    "id": "candidate-directory",
+    "en": "Find one person across jobs",
+    "fa": "یافتن درخواست‌های یک نفر برای چند شغل"
+  },
+  {
+    "id": "automation-rules",
+    "en": "Try a rule on past applications",
+    "fa": "قانون را روی درخواست‌های گذشته امتحان کنید"
+  },
+  {
     "id": "application-pipeline",
     "en": "Move an application",
     "fa": "جابه‌جایی درخواست بین مراحل"

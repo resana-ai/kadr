@@ -13,6 +13,8 @@ Hire two support engineers. Draft the opening, add one essential screening quest
 | [Design the application form](features.md#topic-application-form) | Open Jobs, select a role and choose Form. You need permission to edit that role. |
 | [Approve and publish a job](features.md#topic-publish-jobs) | From Jobs, open a role and select Publish. You need publishing access and an available channel. |
 | [Find applicants and plan follow-up](features.md#topic-applicant-inbox) | Open Applicant inbox with access to the relevant jobs. The list spans the applications you can see. |
+| [Find one person across jobs](features.md#topic-candidate-directory) | Open Candidates to look up a person across the jobs you can see. The directory includes only people whose names you have permission to view. |
+| [Try a rule on past applications](features.md#topic-automation-rules) | Open Settings → Automation to manage rules across the organization. For one role, open the job’s Automation page. Confirm which jobs the rule covers before you edit it. |
 | [Move an application](features.md#topic-application-pipeline) | Open Jobs, select a role and choose Pipeline. A hiring team member needs permission to move applications. |
 | [Review and compare evidence](features.md#topic-screening-review) | Open a job’s Review queue when screening results are available. Compare requires at least two active applications for that job. |
 | [Import candidates and check duplicates](features.md#topic-import-candidates) | Open Imports with candidate import permission and a job to import into. Use records your organization is authorized to process. |
@@ -208,6 +210,83 @@ Transfers include referrals from connected products such as Fori. Review marks r
 
 [Interactive chapter](../../explore.html?lang=en#guide/applicant-inbox) · [All features](features.md)
 
+<a id="topic-candidate-directory"></a>
+
+## Find one person across jobs
+
+<p align="center"><img src="../figures/guide-candidate-directory.svg" alt="Find one person across jobs" width="496"></p>
+
+Open Candidates to look up a person across the jobs you can see. The directory includes only people whose names you have permission to view.
+
+### Steps
+
+1. Enter a name or skill, narrow the results by tag or city and choose Search.
+2. Open a profile and check the job title, stage and date under Applications.
+
+### Worked example
+
+Sara finds one profile for Neda in Shiraz. Neda’s Product Designer application is at Phone screen and her Design Systems Lead application is still New. Sara needs to review the second one.
+
+Open the Design Systems Lead row. Check that the pipeline shows that job and Neda’s new application. Her Product Designer application should still be at Phone screen.
+
+### Check the result
+
+The profile brings the person’s skills and work history together. Each application has its own stage. Choose Open in pipeline beside the job you want to review.
+
+> **Field note**
+>
+> During anonymous screening, a card can appear in the job’s pipeline while the name stays hidden in Candidates. Check the job before adding a new profile.
+
+### Related API operations and tools
+
+- [`GET /v1/candidates`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=api&item=get+%2Fv1%2Fcandidates)
+- [`GET /v1/candidates/{candidate_id}`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=api&item=get+%2Fv1%2Fcandidates%2F%7Bcandidate_id%7D)
+- [`kadr.search_candidates`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=tools&item=read+kadr.search_candidates)
+- [`kadr.get_candidate`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=tools&item=read+kadr.get_candidate)
+
+[Interactive chapter](../../explore.html?lang=en#guide/candidate-directory) · [All features](features.md)
+
+<a id="topic-automation-rules"></a>
+
+## Try a rule on past applications
+
+<p align="center"><img src="../figures/guide-automation-rules.svg" alt="Try a rule on past applications" width="496"></p>
+
+Open Settings → Automation to manage rules across the organization. For one role, open the job’s Automation page. Confirm which jobs the rule covers before you edit it.
+
+### Steps
+
+1. Choose An application arrives, add a team notification and select The owner of the application.
+2. Write the reminder on two lines.
+3. Choose Try on past applications to see which applications from the past 90 days would have matched.
+4. Inspect a skipped case as well as a match.
+
+### Worked example
+
+The support team wants each owner to read a new application by the next shift. Mina previews the reminder for Support Analyst before applying it to any other job.
+
+If eight of eight applications match, check that all eight belong to the intended role. Compare the number of matches with the separate message count. A match alone does not prove delivery.
+
+### Check the result
+
+The trial does not send anything. For outbound messages, choose Wait for a person to hold them in Approvals. Save only after checking the recipient, scope and trigger. Reopen the saved rule to check its state.
+
+> **Field note**
+>
+> After changing any condition or recipient, run the trial again. Keep real applicant details out of example messages.
+
+### Related API operations and tools
+
+- [`GET /v1/automation-rules`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=api&item=get+%2Fv1%2Fautomation-rules)
+- [`POST /v1/automation-rules/try`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=api&item=post+%2Fv1%2Fautomation-rules%2Ftry)
+- [`POST /v1/automation-rules`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=api&item=post+%2Fv1%2Fautomation-rules)
+- [`GET /v1/automation-runs`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=api&item=get+%2Fv1%2Fautomation-runs)
+- [`kadr.list_automations`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=tools&item=read+kadr.list_automations)
+- [`kadr.try_automation`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=tools&item=read+kadr.try_automation)
+- [`kadr.create_automation`](../../../apps/web/public/reference/index.html?lang=en&product=kadr&section=tools&item=write+kadr.create_automation)
+
+[Interactive chapter](../../explore.html?lang=en#guide/automation-rules) · [All features](features.md)
+
 <a id="topic-application-pipeline"></a>
 
 ## Move an application
@@ -290,8 +369,6 @@ A correction records your assessment. The comparison uses confirmed criteria and
 
 <p align="center"><img src="../figures/guide-import-candidates.svg" alt="Import candidates and check duplicates" width="496"></p>
 
-![CSV preview with a destination job and three columns matched to candidate fields.](../../images/spreadsheet.png)
-
 Open Imports with candidate import permission and a job to import into. Use records your organization is authorized to process.
 
 ### Steps
@@ -364,10 +441,6 @@ X capture excludes timeline posts. Capturing a profile grants no permission to c
 ## Submit an interview scorecard
 
 <p align="center"><img src="../figures/guide-interview-scorecards.svg" alt="Submit an interview scorecard" width="496"></p>
-
-The hiring team sets the questions and attributes for each stage in **Jobs → Interview guides**. Check which stage you are about to assess. The phone screen and technical interview can use different questions.
-
-![Interview questions and attributes for each stage of a backend engineering role.](../../images/interview-guide.png)
 
 Go to Interviews and open an interview assigned to you under the items waiting for feedback.
 

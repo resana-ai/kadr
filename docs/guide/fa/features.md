@@ -13,6 +13,8 @@
 | [طراحی فرم درخواست](features.md#topic-application-form) | در «آگهی‌ها» شغل را باز کنید و به «فرم» بروید. برای تغییر فرم باید اجازهٔ ویرایش آن آگهی را داشته باشید. |
 | [تأیید و انتشار آگهی](features.md#topic-publish-jobs) | در «آگهی‌ها» شغل را باز کنید و به «انتشار» بروید. به مجوز انتشار و دست‌کم یک کانال فعال نیاز دارید. |
 | [صندوق متقاضیان و پیگیری](features.md#topic-applicant-inbox) | از منوی «صندوق متقاضیان» وارد شوید. فهرست، درخواست‌های آگهی‌هایی را پوشش می‌دهد که اجازهٔ دیدنشان را دارید. |
+| [یافتن درخواست‌های یک نفر برای چند شغل](features.md#topic-candidate-directory) | برای پیدا کردن یک نفر در میان آگهی‌های در دسترستان، «کاندیدها» را باز کنید. فقط افرادی در این فهرست می‌آیند که مجاز به دیدن نامشان هستید. |
+| [قانون را روی درخواست‌های گذشته امتحان کنید](features.md#topic-automation-rules) | برای تعریف قانون در کل سازمان، از تنظیمات وارد بخش خودکارسازی شوید. برای یک موقعیت، بخش خودکارسازی همان آگهی را باز کنید. پیش از ویرایش، محدودهٔ اثر قانون را ببینید. |
 | [جابه‌جایی درخواست بین مراحل](features.md#topic-application-pipeline) | در «آگهی‌ها» موقعیت را انتخاب و «پایپ‌لاین» را باز کنید. عضو تیم استخدام باید مجوز جابه‌جایی درخواست‌ها را داشته باشد. |
 | [بررسی غربالگری و مقایسه](features.md#topic-screening-review) | وقتی نتیجهٔ غربالگری آماده شد، «صف بررسی» همان آگهی را باز کنید. برای «مقایسه» دست‌کم دو درخواست فعال در آن آگهی لازم است. |
 | [ورود گروهی و بررسی تکراری‌ها](features.md#topic-import-candidates) | بخش «ورود داده» را با مجوز ورود اطلاعات کاندیدها باز کنید. آگهی مقصد باید موجود باشد و سازمان اجازهٔ پردازش این اطلاعات را داشته باشد. |
@@ -207,6 +209,84 @@
 - [`kadr.get_application`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=tools&item=read+kadr.get_application)
 
 [صفحهٔ تعاملی](../../explore.html?lang=fa#guide/applicant-inbox) · [همهٔ قابلیت‌ها](features.md)
+
+<a id="topic-candidate-directory"></a>
+
+## یافتن درخواست‌های یک نفر برای چند شغل
+
+<p align="center"><img src="../figures/guide-candidate-directory.svg" alt="یافتن درخواست‌های یک نفر برای چند شغل" width="496"></p>
+
+برای پیدا کردن یک نفر در میان آگهی‌های در دسترستان، «کاندیدها» را باز کنید. فقط افرادی در این فهرست می‌آیند که مجاز به دیدن نامشان هستید.
+
+### مراحل انجام
+
+1. نام یا مهارتی را وارد کنید، با برچسب یا شهر نتایج را محدود کنید و «جست‌وجو» را بزنید.
+2. پروندهٔ فرد را باز کنید و در بخش «درخواست‌ها» عنوان شغل، مرحله و تاریخ ارسال را بخوانید.
+
+### نمونهٔ عملی
+
+سارا با فیلتر شهر شیراز یک پرونده برای ندا پیدا می‌کند. درخواست ندا برای شغل طراح محصول به مصاحبهٔ تلفنی رسیده و درخواستش برای سرپرست سیستم طراحی هنوز در مرحلهٔ «جدید» است. سارا می‌خواهد درخواست دوم را بررسی کند.
+
+ردیف سرپرست سیستم طراحی را باز کنید. عنوان شغل و درخواست جدید ندا باید در فرایند جذب همان شغل دیده شوند. درخواست طراح محصول همچنان در مرحلهٔ مصاحبهٔ تلفنی می‌ماند.
+
+### بررسی نتیجه
+
+مهارت‌ها و سوابق کاری فرد در یک پرونده جمع می‌شوند. هر درخواست مرحلهٔ خودش را دارد. کنار شغل موردنظر «باز کردن در فرایند جذب» را بزنید.
+
+> **نکتهٔ کاربردی**
+>
+> در غربالگری ناشناس ممکن است کارت درخواست در فرایند جذب آگهی دیده شود ولی نام فرد در «کاندیدها» نیاید. پیش از ساخت پروندهٔ تازه، همان آگهی را بررسی کنید.
+
+### رابط‌ها و ابزارهای این کار
+
+- [`GET /v1/candidates`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=api&item=get+%2Fv1%2Fcandidates)
+- [`GET /v1/candidates/{candidate_id}`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=api&item=get+%2Fv1%2Fcandidates%2F%7Bcandidate_id%7D)
+- [`kadr.search_candidates`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=tools&item=read+kadr.search_candidates)
+- [`kadr.get_candidate`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=tools&item=read+kadr.get_candidate)
+
+[صفحهٔ تعاملی](../../explore.html?lang=fa#guide/candidate-directory) · [همهٔ قابلیت‌ها](features.md)
+
+<a id="topic-automation-rules"></a>
+
+## قانون را روی درخواست‌های گذشته امتحان کنید
+
+<p align="center"><img src="../figures/guide-automation-rules.svg" alt="قانون را روی درخواست‌های گذشته امتحان کنید" width="496"></p>
+
+برای تعریف قانون در کل سازمان، از تنظیمات وارد بخش خودکارسازی شوید. برای یک موقعیت، بخش خودکارسازی همان آگهی را باز کنید. پیش از ویرایش، محدودهٔ اثر قانون را ببینید.
+
+### مراحل انجام
+
+1. گزینهٔ «درخواستی می‌رسد» را انتخاب کنید.
+2. یک اعلان برای تیم اضافه کنید و مسئول درخواست را گیرنده بگذارید.
+3. یادآوری را در دو سطر بنویسید.
+4. با «امتحان روی درخواست‌های گذشته» ببینید کدام درخواست‌های ۹۰ روز گذشته شرایط را داشته‌اند.
+5. یک نمونهٔ ردشده و یک نمونهٔ منطبق را بررسی کنید.
+
+### نمونهٔ عملی
+
+تیم پشتیبانی می‌خواهد مسئول هر درخواست تا نوبت کاری بعدی آن را بخواند. مینا یادآوری را ابتدا برای آگهی کارشناس پشتیبانی امتحان می‌کند.
+
+اگر هر هشت درخواست منطبق بود، مطمئن شوید هر هشت مورد مربوط به همان آگهی است. تعداد موارد منطبق را با تعداد پیام‌ها مقایسه کنید. انطباق به معنی ارسال نیست.
+
+### بررسی نتیجه
+
+در اجرای آزمایشی چیزی ارسال نمی‌شود. برای پیام‌های خروجی، گزینهٔ «منتظر تأیید همکار بماند» را روشن کنید تا پیام در بخش تأییدها بماند. گیرنده، محدوده و رویداد آغازگر را بررسی کنید، سپس قانون را ذخیره کنید و وضعیتش را دوباره ببینید.
+
+> **نکتهٔ کاربردی**
+>
+> پس از تغییر شرط یا گیرنده، آزمایش را تکرار کنید. در پیام نمونه از اطلاعات واقعی متقاضی استفاده نکنید.
+
+### رابط‌ها و ابزارهای این کار
+
+- [`GET /v1/automation-rules`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=api&item=get+%2Fv1%2Fautomation-rules)
+- [`POST /v1/automation-rules/try`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=api&item=post+%2Fv1%2Fautomation-rules%2Ftry)
+- [`POST /v1/automation-rules`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=api&item=post+%2Fv1%2Fautomation-rules)
+- [`GET /v1/automation-runs`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=api&item=get+%2Fv1%2Fautomation-runs)
+- [`kadr.list_automations`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=tools&item=read+kadr.list_automations)
+- [`kadr.try_automation`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=tools&item=read+kadr.try_automation)
+- [`kadr.create_automation`](../../../apps/web/public/reference/index.html?lang=fa&product=kadr&section=tools&item=write+kadr.create_automation)
+
+[صفحهٔ تعاملی](../../explore.html?lang=fa#guide/automation-rules) · [همهٔ قابلیت‌ها](features.md)
 
 <a id="topic-application-pipeline"></a>
 
