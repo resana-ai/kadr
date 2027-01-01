@@ -243,7 +243,7 @@ class TestNativeRelease:
 
 
 @pytest.mark.parametrize("app", ["careers", "web"])
-def test_only_matching_platform_sources_can_be_joined(app):
+def test_only_matching_platform_sources_can_be_joined(app, tmp_path):
     join = runpy.run_path(".github/scripts/release.py")["is_native_join"]
     root = "ghcr.io/resana-ai/kadr/" + app
     first, second = (root + "@" + pin(ch) for ch in ("a", "b"))
@@ -253,7 +253,7 @@ def test_only_matching_platform_sources_can_be_joined(app):
         "imagetools",
         "create",
         "--metadata-file",
-        "/tmp-output/index.json",
+        str(tmp_path / "index.json"),
         "--tag",
         root + ":1.0.0",
     )
