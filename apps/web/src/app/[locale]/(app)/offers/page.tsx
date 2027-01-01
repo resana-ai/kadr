@@ -27,7 +27,7 @@ async function OfferList({ search }: { search: HistorySearch }) {
   const t = await getTranslations("offers");
   const data = await apiGet<{ items: OfferItem[]; total: number; next_cursor: string | null }>(search.api);
   const pager = <HistoryPager search={search} firstCreated={data.items[0]?.created_at} total={data.total} next={data.next_cursor} empty={!data.items.length} />;
-  if (!data.items.length && !search.filtered && !search.invalid && search.page === 1) {
+  if (!data.items.length && search.pristine) {
     return (
       <div className="surface-card">
         <EmptyState art="document" title={t("empty")} description={t("emptyHint")}

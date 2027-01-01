@@ -79,6 +79,22 @@ describe("history filters", () => {
     expect(bad.invalid).toBe(true);
   });
 
+  it.each(["imports", "offers"] as const)("distinguishes a new %s list from an empty search or snapshot", (section) => {
+    expect(historySearch(section, {}).pristine).toBe(true);
+    expect(historySearch(section, { q: " " }).pristine).toBe(true);
+    for (const params of [
+      { q: "support" },
+      { through: "2026-12-24T09:00:00Z" },
+      { through: "invalid" },
+      { page: "2" },
+      { q: ["a", "b"] },
+    ]) {
+      expect(historySearch(section, params).pristine).toBe(false);
+    }
+    expect(historySearch("imports", { status: "attention" }).pristine).toBe(false);
+    expect(historySearch("imports", { file_type: "zip" }).pristine).toBe(false);
+  });
+
   it.each(["en", "fa"] as const)("labels all filters and preserves the search across adjacent pages in %s", (locale) => {
     const messages = locale === "en" ? en : fa;
     const t = messages.historySearch;

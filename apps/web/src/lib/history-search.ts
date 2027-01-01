@@ -70,9 +70,11 @@ export function historySearch(section: Section, params: HistoryParams) {
     return path + (query.size ? "?" + query.toString() : "");
   }
 
+  const filtered = Boolean(q || (section === "imports" && (phase || type)));
   return {
     section, invalid, page, limit, q, show, phase, type, through, href,
-    filtered: Boolean(q || (section === "imports" && (phase || type))),
+    filtered,
+    pristine: !filtered && !invalid && !through && page === 1,
     api: "/v1/" + section + "?" + server.toString(),
   };
 }

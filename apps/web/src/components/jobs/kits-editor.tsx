@@ -260,7 +260,7 @@ export function KitsEditor({ stages, editable }: { stages: Stage[]; editable: bo
             <ListChecks className="size-5" strokeWidth={1.75} aria-hidden />
           </span>
           <div>
-            <SectionTitle className="font-bold">{t("heading")}</SectionTitle>
+            <SectionTitle icon={false} className="font-bold">{t("heading")}</SectionTitle>
             <p className="mt-1 max-w-2xl text-sm text-muted">{t("description")}</p>
           </div>
         </div>

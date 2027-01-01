@@ -56,6 +56,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
   }
   const search = historySearch("imports", await searchParams);
   const batches = await apiGet<{ items: ImportBatch[]; total: number; next_cursor: string | null }>(search.api);
+  const firstVisit = !batches.items.length && search.pristine;
   return (
     <div key={JSON.stringify([me.org.id, me.user.id, me.role])} className="mx-auto max-w-6xl">
       <PanelHeader compact initial={0}>
@@ -74,12 +75,14 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
         </Card>
         <Card>
           <CardHeader title={t("history")} icon={<History className="size-4" strokeWidth={1.75} />} />
-          <div className="flex min-w-0 flex-col gap-3 px-5 pb-3">
+          <div className="flex min-w-0 flex-col gap-3 px-5 py-5">
             <HistoryFilters search={search} />
             <ImportRefresh />
-            <HistoryPager search={search} firstCreated={batches.items[0]?.created_at} total={batches.total} next={batches.next_cursor} empty={!batches.items.length} />
+            {!firstVisit && (
+              <HistoryPager search={search} firstCreated={batches.items[0]?.created_at} total={batches.total} next={batches.next_cursor} empty={!batches.items.length} />
+            )}
           </div>
-          {!batches.items.length && !search.filtered && search.page === 1 ? (
+          {firstVisit ? (
             <EmptyState art="document" title={t("empty")} className="py-10" />
           ) : (
             <ul className="divide-y divide-line">
