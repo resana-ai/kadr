@@ -363,6 +363,7 @@ async def _act(
             app,
             action.template_kind,
             channels=tuple(action.channels),
+            allow_fallback=False,
             send_at=hold_until,
             template_id=action.template_id,
             body=getattr(action, "body", None),

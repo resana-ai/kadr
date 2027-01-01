@@ -105,6 +105,7 @@ async def send(
         app,
         body.kind,
         channels=tuple(body.channels),
+        allow_fallback=False,
         require_contact=True,
         template_id=body.template_id,
         body=body.body,

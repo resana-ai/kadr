@@ -258,7 +258,14 @@ async def invite(ctx: Ctx, job: Job, row_id: str, subject: str, body: str) -> Ea
     url = await open_url(ctx, job)
     text = body if url in body else f"{body}\n\n{url}"
     sent = await message_candidate(
-        ctx, app, KIND, channels=("email",), subject=subject, body=text, require_contact=True
+        ctx,
+        app,
+        KIND,
+        channels=("email",),
+        subject=subject,
+        body=text,
+        require_contact=True,
+        allow_fallback=False,
     )
     if not sent:
         raise ProblemError(409, "channel-unavailable", "no email address or email account to use")

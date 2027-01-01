@@ -320,11 +320,16 @@ async def execute_draft(ctx: Ctx, draft: ActionDraft, edits: dict[str, Any]) -> 
             app,
             str(action.get("template_kind", "custom")),
             channels=tuple(action.get("channels", ["email"])),
+            allow_fallback=False,
             require_contact=True,
             template_id=action.get("template_id"),
             body=action.get("body"),
             subject=action.get("subject"),
         )
+        if not msgs:
+            raise ProblemError(
+                422, "validation-error", "no contact or content for the approved channels"
+            )
         result = {"messages": [m.id for m in msgs]}
     draft.status = "executed"
     draft.executed_by = ctx.principal.sub

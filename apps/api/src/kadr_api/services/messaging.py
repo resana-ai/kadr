@@ -193,11 +193,20 @@ async def schedule(
 
 
 async def usable_channels(
-    ctx: Ctx, wanted: tuple[str, ...], *, has_email: bool, has_phone: bool
+    ctx: Ctx,
+    wanted: tuple[str, ...],
+    *,
+    has_email: bool,
+    has_phone: bool,
+    allow_fallback: bool = True,
 ) -> tuple[str, ...]:
     reachable = {"email": has_email, "sms": has_phone}
-    usable = [c for c in wanted if reachable.get(c) and await ctx.platform.channel_available(c)]
-    if usable:
+    usable = [
+        c
+        for c in dict.fromkeys(wanted)
+        if reachable.get(c) and await ctx.platform.channel_available(c)
+    ]
+    if usable or not allow_fallback or not wanted:
         return tuple(usable)
     for channel in ("email", "sms"):
         if (
@@ -266,6 +275,7 @@ async def message_candidate(
     hold_reason: str | None = None,
     portal_path: str = "",
     require_contact: bool = False,
+    allow_fallback: bool = True,
 ) -> list[CandidateMessage]:
     locale = app.locale or "en"
     body = localized(body, locale)
@@ -273,24 +283,31 @@ async def message_candidate(
     emails, phones = await delivery_contacts(
         ctx.session, app.candidate_id, required=require_contact
     )
-    if not (emails or phones):
+    selected = await usable_channels(
+        ctx,
+        channels,
+        has_email=bool(emails),
+        has_phone=bool(phones),
+        allow_fallback=allow_fallback,
+    )
+    if not selected:
         return []
     context = await context_for(ctx, app, localized(extra, locale), portal_path=portal_path)
     out: list[CandidateMessage] = []
-    for channel in await usable_channels(
-        ctx, channels, has_email=bool(emails), has_phone=bool(phones)
-    ):
+    for channel in selected:
         to = (emails[:1] if channel == "email" else phones[:1]) or []
         if not to:
             continue
         tpl = await find_template(ctx, kind, channel, app.locale or "en", template_id)
         raw_body = str(body) if body is not None else (tpl.body if tpl else None)
-        if raw_body is None:
+        if raw_body is None or not raw_body.strip():
             continue
         try:
             if channel == "sms":
                 check_sms_template(raw_body)
             text = render(raw_body, context, strict=False)
+            if not text.strip():
+                continue
             subj = (
                 render(
                     str(subject) if subject is not None else (tpl.subject or "" if tpl else ""),

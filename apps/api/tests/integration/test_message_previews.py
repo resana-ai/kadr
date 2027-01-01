@@ -26,7 +26,9 @@ async def tokens(stack: Stack, application_id: str) -> int:
         )
 
 
-async def make(stack: Stack, factory: Factory, title: str, email: str) -> tuple[User, dict, str]:
+async def make(
+    stack: Stack, factory: Factory, title: str, email: str
+) -> tuple[User, dict[str, Any], str]:
     job = await factory.open_job(title=title)
     applied = await factory.apply(
         job["id"],

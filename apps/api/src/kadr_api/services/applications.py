@@ -823,6 +823,16 @@ def _move_versions(body: BulkIn) -> dict[str, int] | None:
 
 
 async def bulk(ctx: Ctx, body: BulkIn) -> dict[str, Any]:
+    if body.action == "message":
+        if len(set(body.application_ids)) != len(body.application_ids):
+            raise ProblemError(422, "validation-error", "choose distinct applications")
+        channels = body.params.get("channels", ["email"])
+        if (
+            not isinstance(channels, list)
+            or not channels
+            or any(item not in ("email", "sms") for item in channels)
+        ):
+            raise ProblemError(422, "validation-error", "choose email or SMS")
     versions = _move_versions(body)
     if versions:
         await ctx.session.execute(
@@ -922,16 +932,21 @@ async def _bulk_one(ctx: Ctx, body: BulkIn, app: Application, job: Job) -> None:
         app.owner_id = str(params["owner_id"])
     elif body.action == "message":
         await authz.ensure_job(ctx, job, Action.MESSAGE_SEND, app)
-        await message_candidate(
+        queued = await message_candidate(
             ctx,
             app,
             str(params.get("kind", "custom")),
             channels=tuple(params.get("channels", ["email"])),
+            allow_fallback=False,
             require_contact=True,
             template_id=params.get("template_id"),
             body=params.get("body"),
             subject=params.get("subject"),
         )
+        if not queued:
+            raise ProblemError(
+                422, "validation-error", "no contact or content for the chosen channels"
+            )
     elif body.action == "reject":
         await reject(ctx, app, job, RejectIn.model_validate(params))
 

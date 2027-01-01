@@ -69,10 +69,11 @@ async def test_scheduling_reschedule_cancel_and_no_show(stack: Stack, factory: F
     )
     people = [stack.uid("maryam"), stack.uid("reza")]
     viewer = await stack.as_user("amir")
+    questions = ["Walk us through a firmware bug you chased down"]
     kit = {
         "stage_id": stages["interview"],
         "duration_min": 45,
-        "questions": ["Walk us through a firmware bug you chased down"],
+        "questions": questions,
         "attributes": [{"name": "Debugging"}, {"name": "C and C++"}],
     }
     assert (await viewer.post("/v1/interview-kits", json=kit)).status_code == 403
@@ -81,7 +82,7 @@ async def test_scheduling_reschedule_cancel_and_no_show(stack: Stack, factory: F
     assert res.json()["version"] == 1
     res = await sara.patch(
         f"/v1/interview-kits/{stages['interview']}",
-        json={**kit, "questions": [*kit["questions"], "How do you test hardware?"]},
+        json={**kit, "questions": [*questions, "How do you test hardware?"]},
     )
     assert res.json()["version"] == 2
     kits = (await sara.get("/v1/interview-kits", params={"job_id": job["id"]})).json()["items"]
