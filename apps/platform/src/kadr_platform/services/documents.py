@@ -3,6 +3,7 @@ import codecs
 import contextlib
 import html as html_lib
 import io
+import math
 import re
 import shutil
 import subprocess
@@ -172,6 +173,35 @@ def _ocr_images(images: list[bytes], command: str, languages: str) -> list[str]:
     return out
 
 
+_PDF_RASTER_SCALE = 2.5
+_MIN_OCR_SCALE = 1.5
+_MAX_RASTER_SIDE = 6_000
+_MAX_RASTER_PIXELS = 10_000_000
+
+
+def _ocr_scale(width: float, height: float) -> float:
+    maximum = _MAX_RASTER_SIDE / _MIN_OCR_SCALE
+    if not (0 < width <= maximum and 0 < height <= maximum):
+        raise ValueError("PDF page exceeds readable OCR dimensions")
+
+    def fits(scale: float) -> bool:
+        w, h = math.ceil(width * scale), math.ceil(height * scale)
+        return max(w, h) <= _MAX_RASTER_SIDE and w * h <= _MAX_RASTER_PIXELS
+
+    if fits(_PDF_RASTER_SCALE):
+        return _PDF_RASTER_SCALE
+    if not fits(_MIN_OCR_SCALE):
+        raise ValueError("PDF page exceeds readable OCR dimensions")
+    smaller, larger = _MIN_OCR_SCALE, _PDF_RASTER_SCALE
+    for _ in range(20):
+        middle = (smaller + larger) / 2
+        if fits(middle):
+            smaller = middle
+        else:
+            larger = middle
+    return smaller
+
+
 def _pdf_images(data: bytes, limit: int = 8) -> list[bytes]:
     import pypdfium2
 
@@ -180,7 +210,7 @@ def _pdf_images(data: bytes, limit: int = 8) -> list[bytes]:
         for index in range(min(len(pdf), limit)):
             with (
                 contextlib.closing(pdf[index]) as page,
-                contextlib.closing(page.render(scale=2.5)) as bitmap,
+                contextlib.closing(page.render(scale=_ocr_scale(*page.get_size()))) as bitmap,
             ):
                 buffer = io.BytesIO()
                 bitmap.to_pil().save(buffer, format="PNG")
