@@ -79,9 +79,9 @@ export default async function JobPage({ params, searchParams }: { params: Params
   return (
     <article className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       {jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /> : null}
-      <Link href={`/c/${company}#jobs`} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
+      <a href={`${localePrefix(locale)}/c/${company}#jobs`} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
         {t("common.allJobs")}
-      </Link>
+      </a>
       <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
           <h1 dir="auto" className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{title}</h1>

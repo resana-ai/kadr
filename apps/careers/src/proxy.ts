@@ -80,13 +80,5 @@ export default async function proxy(request: NextRequest): Promise<NextResponse>
 }
 
 export const config = {
-  matcher: [
-    {
-      source: "/((?!api|a/|embed/|sitemap|robots|_next|_vercel|.*\\..*).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
-  ],
+  matcher: ["/((?!api|a/|embed/|sitemap|robots|_next|_vercel|.*\\..*).*)"],
 };

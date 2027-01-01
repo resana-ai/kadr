@@ -2,8 +2,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ClearDraft } from "@/components/clear-draft";
-import { Link } from "@/i18n/navigation";
-import { jobTitle } from "@/lib/localize";
+import { jobTitle, localePrefix } from "@/lib/localize";
 import { loadJob } from "@/lib/site";
 import type { Locale } from "@/lib/types";
 
@@ -45,9 +44,9 @@ export default async function AppliedPage({ params, searchParams }: { params: Pa
           ))}
         </ol>
       </div>
-      <Link href={`/c/${company}#jobs`} className="mt-8 inline-flex h-11 items-center rounded-control border border-line bg-surface px-5 font-medium hover:bg-surface-2">
+      <a href={`${localePrefix(locale)}/c/${company}#jobs`} className="mt-8 inline-flex h-11 items-center rounded-control border border-line bg-surface px-5 font-medium hover:bg-surface-2">
         {t("moreRoles")}
-      </Link>
+      </a>
     </div>
   );
 }

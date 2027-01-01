@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    server: { deps: { inline: ["next-intl"] } },
     globals: true,
     setupFiles: ["./test/setup.ts"],
     env: {
