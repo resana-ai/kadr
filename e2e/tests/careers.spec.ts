@@ -36,6 +36,70 @@ test.describe("careers site", () => {
     await expectAccessible(page);
   });
 
+  test("a résumé picked before hydration is uploaded once and can be removed @mobile", async ({ page }) => {
+    await page.goto(`${urls.careers}/c/${site}`);
+    await page.getByText(demoRole).first().click();
+    const apply = await page.getByRole("link", { name: "Apply" }).first().evaluate((link) => (link as HTMLAnchorElement).href);
+    const form = await page.context().newPage();
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    const uploads: string[] = [];
+    form.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if ((path === "/api/uploads" && request.method() === "POST") || (path.startsWith("/api/uploads/") && request.method() === "PUT")) {
+        uploads.push(request.method());
+      }
+    });
+    await form.route("**/*", async (route) => {
+      if (route.request().resourceType() === "script") {
+        held += 1;
+        await blocked;
+      }
+      await route.continue();
+    });
+    const picker = form.locator('input[type="file"]');
+    const receipt = form.locator('input[name="resume_upload_id"]');
+    try {
+      await form.goto(apply, { waitUntil: "commit" });
+      await expect.poll(() => held).toBeGreaterThan(0);
+      await picker.setInputFiles(path.join(import.meta.dirname, "..", "fixtures", "resume.pdf"));
+      await expect(picker).toHaveAttribute("name", "resume");
+      expect(await picker.evaluate((node) => {
+        const input = node as HTMLInputElement;
+        const value = input.form && new FormData(input.form).get("resume");
+        return value instanceof File ? value.name : null;
+      })).toBe("resume.pdf");
+      await expect(receipt).toHaveCount(0);
+      expect(uploads).toEqual([]);
+    } finally {
+      release();
+    }
+
+    await expect(form.getByText("Uploaded: resume.pdf")).toBeVisible({ timeout: 60_000 });
+    await expect(receipt).toHaveValue(/\S+/);
+    await expect(form.locator('input[name="resume_name"]')).toHaveValue("resume.pdf");
+    await expect(form.locator('input[name="resume_type"]')).toHaveValue("application/pdf");
+    await expect(form.locator('input[name="resume_size"]')).toHaveValue(/^[1-9]\d*$/);
+    expect(await picker.evaluate((node) => {
+      const input = node as HTMLInputElement;
+      return input.form && new FormData(input.form).has("resume");
+    })).toBe(false);
+    await form.locator("input[name=name]").fill("Dara Kamali");
+    await expect(form.getByText("Your browser is verified.")).toBeVisible({ timeout: 90_000 });
+    expect(uploads).toEqual(["POST", "PUT"]);
+
+    await form.getByRole("button", { name: "Remove résumé" }).click();
+    await expect(picker).toBeFocused();
+    await expect(picker).toHaveValue("");
+    await expect(picker).toHaveAttribute("name", "resume");
+    await expect(form.locator('input[name^="resume_"]')).toHaveCount(0);
+    expect(uploads).toEqual(["POST", "PUT"]);
+    await form.close();
+  });
+
   test("a candidate applies with a résumé and follows the application from the emailed link", async ({ page }) => {
     const email = `${unique("candidate")}@example.com`;
     await page.goto(`${urls.careers}/c/${site}`);

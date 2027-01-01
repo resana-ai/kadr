@@ -3,7 +3,7 @@
 import { Checkbox, Input, Select, Textarea } from "@resana/ui/input";
 import { Field } from "@resana/ui/field";
 import { Progress } from "@resana/ui/feedback";
-import { FileText, ShieldCheck, Sparkles, UploadCloud } from "lucide-react";
+import { FileText, RotateCcw, ShieldCheck, Sparkles, Trash2, UploadCloud } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useActionState, useMemo, useRef } from "react";
 import { Notice } from "@/components/notice";
@@ -24,7 +24,7 @@ export function ApplyForm({ context, fields, challenge }: { context: ApplyContex
   const [state, action] = useActionState(submitApplication.bind(null, context), { status: "idle", values: {} } satisfies ApplyState);
   const form = useRef<HTMLFormElement>(null);
   const work = useProofOfWork();
-  const { state: upload, upload: start, reset } = useResumeUpload("job", context.jobId);
+  const { state: upload, inputRef, upload: start, reset, retry } = useResumeUpload("job", context.jobId);
   const draftFields = useMemo(() => [...TEXT_FIELDS, ...context.questions.map((q) => questionKey(q.id))], [context.questions]);
   const restored = useDraft(form, context.jobId, draftFields, state.status === "idle");
   const enabled = new Map(fields.map((field) => [field.key, field.required ?? false]));
@@ -83,6 +83,7 @@ export function ApplyForm({ context, fields, challenge }: { context: ApplyContex
                   </span>
                   <input
                     {...p}
+                    ref={inputRef}
                     type="file"
                     name={upload.status === "done" ? undefined : "resume"}
                     accept={ACCEPT}
@@ -104,6 +105,20 @@ export function ApplyForm({ context, fields, challenge }: { context: ApplyContex
                   </div>
                 ) : null}
                 {upload.status === "failed" ? <span className="text-xs text-danger-700 dark:text-red-copper" role="alert">{te.has(upload.code) ? te(upload.code) : t("resumeFailed")}</span> : null}
+                {upload.status !== "idle" ? (
+                  <div className="flex flex-wrap gap-3 text-sm">
+                    {upload.status === "failed" && upload.code === "platform-unavailable" ? (
+                      <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-medium hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg" onClick={retry}>
+                        <RotateCcw className="size-4" aria-hidden />
+                        {te("retry")}
+                      </button>
+                    ) : null}
+                    <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-medium hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg" onClick={reset}>
+                      <Trash2 className="size-4" aria-hidden />
+                      {t("resumeRemove")}
+                    </button>
+                  </div>
+                ) : null}
                 {upload.status === "done" ? (
                   <>
                     <input type="hidden" name="resume_upload_id" value={upload.uploadId} />
@@ -210,7 +225,7 @@ export function ApplyForm({ context, fields, challenge }: { context: ApplyContex
             </Field>
           </div>
         ) : null}
-        <SubmitButton pendingLabel={t("submitting")} className="h-12 w-full text-base sm:w-auto sm:min-w-56" disabled={upload.status === "uploading"}>
+        <SubmitButton pendingLabel={t("submitting")} className="h-12 w-full text-base sm:w-auto sm:min-w-56" disabled={upload.status === "uploading" || (upload.status === "failed" && upload.code === "unsupported-file")}>
           {t("submit")}
         </SubmitButton>
       </div>
