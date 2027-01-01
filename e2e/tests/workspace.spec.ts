@@ -52,7 +52,8 @@ test.describe("recruiter workspace", () => {
     await panel.getByLabel("Message type").selectOption("reviewing");
     await panel.getByLabel("What should it say?").fill("We are still talking to a few people and will write again next week.");
     await panel.getByRole("button", { name: "Draft with AI" }).click();
-    await expect(panel.getByRole("status").filter({ hasText: /Drafted by|standard template/ })).toBeVisible({ timeout: 240_000 });
+    const drafted = /^Drafted by .+\. Read it before sending\.$|^AI is not available right now, so we used your standard text\.$/;
+    await expect(panel.getByRole("status").filter({ hasText: drafted })).toBeVisible({ timeout: 240_000 });
     const body = panel.getByRole("textbox", { name: "Message", exact: true });
     await expect(body).not.toHaveValue("");
     if (!(await panel.getByRole("textbox", { name: "Subject" }).inputValue())) {
@@ -82,18 +83,27 @@ test.describe("recruiter workspace", () => {
     const csv = ["name,email,city", `Import One ${tag},one.${tag}@example.com,Tehran`, `Import Two ${tag},two.${tag}@example.com,Shiraz`].join("\n");
     await open(page, "/imports", "Imports");
     await expectAccessible(page);
-    await page.getByLabel("File", { exact: true }).setInputFiles({ name: `people-${tag}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
+    const file = page.getByLabel("File", { exact: true });
+    await expect(file).toBeDisabled();
+    await expect(file).toHaveAccessibleDescription("Choose a job above to enable file upload.");
+    await chooseDemoRole(page, "Add them to");
+    await expect(file).toBeEnabled();
+    await file.setInputFiles({ name: `people-${tag}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
     await expect(page.getByText("First 2 of 2 rows")).toBeVisible();
     await expect(page.getByLabel("Kadr field: name")).toHaveValue("name");
     await expect(page.getByLabel("Kadr field: email")).toHaveValue("email");
     await page.getByRole("button", { name: "Start import" }).click();
-    await expect(page.getByText("Import started").first()).toBeVisible();
+    await expect(page.getByText("Import submitted. Check the result in recent imports.").first()).toBeVisible();
     await expect(async () => {
       await page.reload();
-      await expect(page.getByText("2 added · 0 failed of 2").first()).toBeVisible({ timeout: 2_000 });
+      await expect(page.getByText("2 processed · 0 failed of 2").first()).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 120_000, intervals: [2_000] });
-    await page.goto(`${urls.web}/candidates?q=${encodeURIComponent(`Import One ${tag}`)}`);
-    await expect(page.getByRole("link", { name: `Import One ${tag}` }).first()).toBeVisible();
+    for (const name of [`Import One ${tag}`, `Import Two ${tag}`]) {
+      await page.goto(`${urls.web}/candidates?q=${encodeURIComponent(name)}`);
+      const match = page.getByRole("link", { name: new RegExp(name) });
+      await expect(match).toHaveCount(1);
+      await expect(match).toContainText(name);
+    }
   });
 
   test("shows interviews, offers and approvals", async ({ page }) => {

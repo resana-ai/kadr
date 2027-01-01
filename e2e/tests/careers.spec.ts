@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { expectAccessible, site, unique, urls, waitForMail } from "./support";
+import { demoRole, expectAccessible, site, unique, urls, waitForMail } from "./support";
 
 test.describe("careers site", () => {
   test("English is the default and lists every open role @mobile", async ({ page }) => {
@@ -41,7 +41,7 @@ test.describe("careers site", () => {
     await page.goto(`${urls.careers}/c/${site}`);
     await page.getByText("Senior Python Backend Engineer").first().click();
     await page.getByRole("link", { name: "Apply" }).first().click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Apply for Senior Python Backend Engineer");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Apply for \u2068${demoRole}\u2069`);
     await page.locator("input[name=name]").fill("Dara Kamali");
     await page.locator("input[name=phone]").fill(`0912${Math.floor(1_000_000 + Math.random() * 8_999_999)}`);
     await page.locator("input[name=email]").fill(email);

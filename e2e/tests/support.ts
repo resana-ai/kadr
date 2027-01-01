@@ -45,8 +45,8 @@ export async function waitForMail(to: string, timeoutMs = 120_000, contains = ""
 
 export const demoRole = "Senior Python Backend Engineer";
 
-export async function chooseDemoRole(page: Page): Promise<void> {
-  const job = page.getByRole("combobox", { name: "Job", exact: true });
+export async function chooseDemoRole(page: Page, label = "Job"): Promise<void> {
+  const job = page.getByRole("combobox", { name: label, exact: true });
   await job.fill(demoRole);
   await page.getByRole("option").filter({ hasText: demoRole }).click();
   await expect(job).toHaveValue(demoRole);
