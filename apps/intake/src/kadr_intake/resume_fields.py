@@ -155,6 +155,26 @@ def _labeled_column(value: str) -> bool:
     return (key.strip().casefold() in _LABELS) != (content.strip().casefold() in _LABELS)
 
 
+def _dash_work_columns(line: str) -> list[str]:
+    dates = _YEAR_RANGE.search(to_ascii_digits(line))
+    if not dates or ";" in line:
+        return []
+    cuts = [
+        mark.start()
+        for mark in re.finditer("[–—]", line)
+        if not dates.start() <= mark.start() < dates.end()
+    ]
+    if len(cuts) != 2 or line[cuts[0]] != line[cuts[1]]:
+        return []
+    first, second = cuts
+    columns = [line[:first].strip(), line[first + 1 : second].strip(), line[second + 1 :].strip()]
+    if not all(_labeled_column(value) for value in columns):
+        return []
+    if not any(_period(_labeled(value, _PERIODS)) for value in columns):
+        return []
+    return columns
+
+
 def _distinct_work_labels(columns: list[str]) -> bool:
     roles = [_labeled(s, _ROLES) for s in columns[1:]]
     employers = [_labeled(s, _COMPANIES) for s in columns[1:]]
@@ -224,6 +244,10 @@ def _work_lines(lines: list[str], *, text_layer: bool = False) -> list[str]:
             line = line[1:].strip() + ":"
         if line.count(":") == 3:
             columns = [value.strip() for value in re.split(r"[|•؛]", line)]
+            if len(columns) == 1 and (dashed := _dash_work_columns(line)):
+                result.extend(["", *dashed, ""])
+                split_label = False
+                continue
             if len(columns) == 3 and all(_labeled_column(value) for value in columns):
                 if (
                     text_layer

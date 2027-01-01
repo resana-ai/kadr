@@ -396,6 +396,79 @@ def test_preserve_external_labels_wrapped_across_a_single_work_section(
     assert not doc.fields
 
 
+@pytest.mark.parametrize("method", ["text", "ocr"])
+@pytest.mark.parametrize("separator", ["—", " — ", "–", " – "])
+@pytest.mark.parametrize(
+    ("heading", "columns", "expected"),
+    [
+        (
+            "سوابق شغلی",
+            ("سمت: مدیر مالی", "شرکت: کاوش", "بازه: ۱۳۹۹ تا ۱۴۰۱"),
+            {"title": "مدیر مالی", "company": "کاوش", "from": "1399", "to": "1401"},
+        ),
+        (
+            "تجربه کاری",
+            ("١٣٩٧ — ١٤٠٠ :تاریخ", "شهر آبی :کارفرما", "کارشناس آموزش :عنوان شغلی"),
+            {"title": "کارشناس آموزش", "company": "شهر آبی", "from": "1397", "to": "1400"},
+        ),
+        (
+            "Work Experience",
+            ("Employer: Field-West", "Dates: 2017–2021", "Role: Co-founder"),
+            {"title": "Co-founder", "company": "Field-West", "from": "2017", "to": "2021"},
+        ),
+        (
+            "Employment history",
+            ("Period: 2022 — Present", "Position: Staff Writer", "Company: River Press"),
+            {"title": "Staff Writer", "company": "River Press", "from": "2022", "to": "Present"},
+        ),
+    ],
+)
+def test_dashes_separate_complete_labeled_work_fields(
+    method: str, separator: str, heading: str, columns: tuple[str, ...], expected: dict[str, str]
+) -> None:
+    doc = document(heading + "\n" + separator.join(columns))
+    doc.method = method
+    original = doc.model_dump()
+    field = fields_payload(doc)["experience"]
+    assert field["value"] == [expected]
+    assert field["confidence"] <= 0.6
+    assert doc.model_dump() == original
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "تحصیلات\nسمت: مدیر مالی—شرکت: کاوش—بازه: ۱۳۹۹ تا ۱۴۰۱",
+        "Role: Analyst—Employer: Atoll—Dates: 2017 to 2021",
+        "سوابق کاری\nنقش: مترجم—سمت: مدیر—بازه: ۱۳۹۹ تا ۱۴۰۱",
+        "سوابق کاری\nسمت: مدیر مالی—شرکت: کاوش—بازه: ۱۳۹۹ تا ۲۰۲۲",
+        "سوابق کاری\nسمت: مدیر مالی—شرکت: کاوش—بازه: ۱۳۹ تا ۱۴۰۱",
+        "Experience\nRole: Analyst—Employer: Atoll–Dates: 2017 to 2021",
+        "Experience\nRole: Analyst—Employer: Atoll—Dates: 2017 to 2021 and 2023",
+        "Experience\nRole: Analyst—Employer: Atoll—Dates: 2017 to\n2021",
+        "Experience\nRole: Analyst—Employer: Atoll—Dates: 2017 to 2021—Notes",
+    ],
+)
+def test_ambiguous_labeled_dash_rows_cannot_supply_work_history(text: str) -> None:
+    assert "experience" not in fields_payload(document(text))
+
+
+def test_dash_rows_keep_neighboring_jobs_and_do_not_replace_supplied_fields() -> None:
+    doc = document(
+        "سوابق کاری\n"
+        "سمت: تحلیلگر | شرکت: رادین–شرق | تاریخ: ۱۳۹۳ تا ۱۳۹۵\n"
+        "بازه: ۱۳۹۶ تا ۱۴۰۰—کارفرما: خانه فردا—نقش: حسابدار\n"
+        "سمت: مدیر مالی\nشرکت: کاوش\nتاریخ: ۱۴۰۱ تا اکنون"
+    )
+    assert fields_payload(doc)["experience"]["value"] == [
+        {"title": "تحلیلگر", "company": "رادین–شرق", "from": "1393", "to": "1395"},
+        {"title": "حسابدار", "company": "خانه فردا", "from": "1396", "to": "1400"},
+        {"title": "مدیر مالی", "company": "کاوش", "from": "1401", "to": "اکنون"},
+    ]
+    doc.fields["experience"] = ParsedField(value=[], source="manual", confidence=1)
+    assert fields_payload(doc)["experience"] == {"value": [], "confidence": 1}
+
+
 @pytest.mark.parametrize(
     "rows",
     [
