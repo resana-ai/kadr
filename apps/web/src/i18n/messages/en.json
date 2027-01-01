@@ -2229,6 +2229,7 @@
       "reply": "Answer a question"
     },
     "channels": "Send by",
+    "channelHint": "If only one selected channel is available, the message will be queued there.",
     "channel": {
       "email": "Email",
       "sms": "SMS"
@@ -2240,6 +2241,8 @@
     "draft": "Draft with AI",
     "drafted": "Drafted by {model}. Read it before sending.",
     "assistantUnavailable": "AI is not available right now, so we used your standard text.",
+    "keptChanges": "You edited the message while the draft was being prepared. Your changes are still here.",
+    "noDraft": "No usable draft was available. Your text is still here.",
     "subject": "Subject",
     "body": "Message",
     "bodyHint": "Blanks such as {example} are filled in for each candidate.",
@@ -2248,8 +2251,12 @@
     "smsParts": "{parts, plural, one {# SMS part} other {# SMS parts}} · {characters} characters",
     "send": "Send",
     "sent": "Message on its way",
+    "partial": "Queued for {queued} only. {missing} was unavailable. To avoid a duplicate, retry only the missing channel.",
+    "checkHistory": "We couldn’t confirm the send. Check the message history before trying again.",
     "empty": "No messages with this candidate yet.",
     "history": "Messages with this candidate",
+    "historyFailed": "We couldn’t refresh the history. Recent messages may be missing.",
+    "retryHistory": "Reload message history",
     "fromCandidate": "From the candidate",
     "toCandidate": "To the candidate",
     "status": {
