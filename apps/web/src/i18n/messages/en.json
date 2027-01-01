@@ -1582,6 +1582,7 @@
     "new": "New import",
     "job": "Add them to",
     "chooseJob": "Choose a job",
+    "fileNeedsJob": "Choose a job above to enable file upload.",
     "kind": "What are you importing?",
     "csv": "Spreadsheet (CSV)",
     "csvHint": "One row per person with at least a name and a phone or email.",

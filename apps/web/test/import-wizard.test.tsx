@@ -67,6 +67,23 @@ describe("import wizard", () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); });
 
+  it.each([["en", en], ["fa", fa]] as const)("connects the file picker to its %s job requirement until a role is selected", (locale, messages) => {
+    render(
+      <NextIntlClientProvider locale={locale} messages={messages}>
+        <ImportWizard zipLimit={200} />
+      </NextIntlClientProvider>,
+    );
+    const file = screen.getByLabelText(messages.imports.file);
+    expect(file).toBeDisabled();
+    expect(file).toHaveAccessibleDescription(messages.imports.fileNeedsJob);
+    expect(screen.getByText(messages.imports.fileNeedsJob)).toBeVisible();
+    fireEvent.click(screen.getByText("Select role"));
+    const enabled = screen.getByLabelText(messages.imports.file);
+    expect(enabled).toBeEnabled();
+    expect(enabled).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText(messages.imports.fileNeedsJob)).toBeNull();
+  });
+
   it("never submits an old preview if a new selection fails or completes first", async () => {
     let finish: (value: unknown) => void = () => {};
     api.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))

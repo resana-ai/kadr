@@ -225,13 +225,12 @@
   inherits: false;
 }
 
+/* Keep text and controls at their final contrast throughout the entrance. */
 @keyframes rise-in {
   from {
-    opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(6px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
@@ -311,6 +310,12 @@
 .motion-page > :only-child > :nth-child(n + 6),
 .motion-list > :nth-child(n + 6) {
   animation-delay: 300ms;
+}
+
+.motion-page > :focus-within,
+.motion-page > :only-child > :focus-within,
+.motion-list > :focus-within {
+  animation: none;
 }
 
 .motion-bar {

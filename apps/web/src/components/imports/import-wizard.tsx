@@ -8,7 +8,7 @@ import { cn } from "@resana/ui/cn";
 import { SectionTitle } from "@resana/ui/section-title";
 import { FileArchive, FileSpreadsheet, Upload } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { FilePicker } from "@/components/file-picker";
 import { JobPicker } from "@/components/job-picker";
 import { useRouter } from "@/i18n/navigation";
@@ -69,6 +69,7 @@ export function ImportWizard({ zipLimit, intakeLimit = 2000, zipMaxBytes = 15 * 
   const locale = useLocale();
   const toast = useToast();
   const router = useRouter();
+  const fileHintId = useId();
   const [jobId, setJobId] = useState("");
   const [kind, setKind] = useState<"csv" | "zip">("csv");
   const [file, setFile] = useState<File | null>(null);
@@ -235,12 +236,13 @@ export function ImportWizard({ zipLimit, intakeLimit = 2000, zipMaxBytes = 15 * 
           <FilePicker
             key={revision}
             aria-label={t("file")}
+            aria-describedby={jobId ? undefined : fileHintId}
             accept={kind === "csv" ? ".csv,text/csv" : ".zip,application/zip"}
             onPick={(file) => void choose(file)}
           />
         </label>
         {oversized ? <p role="alert" className="mt-1 text-sm text-danger">{t("splitFile")}</p> : null}
-        {!jobId ? <p className="mt-1 text-sm text-muted">{t("chooseJob")}</p> : null}
+        {!jobId ? <p id={fileHintId} className="mt-1 text-sm text-muted">{t("fileNeedsJob")}</p> : null}
         {reading ? <p role="status" className="mt-1 text-sm text-muted">{t("reading")}</p> : null}
       </fieldset>
 
