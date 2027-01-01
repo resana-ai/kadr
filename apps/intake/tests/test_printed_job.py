@@ -90,6 +90,58 @@ def _unused(_: bytes, mode: str) -> str:
 
 
 @pytest.mark.parametrize(
+    "merged",
+    [
+        f"{ROLE} ایمیل: editor@example.test",
+        f"{TITLE} :نقش editor@example.test :ایمیل",
+        f"۰۹۰۰۰۰۰۰۰۰۰ :موبایل {TITLE} :نقش",
+        f"{ROLE} | موبایل: ۰۹۰۰۰۰۰۰۰۰۰",
+    ],
+)
+def test_read_the_job_column_when_the_contact_cell_is_on_either_side(
+    merged: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = f"{NAME}\n{HEAD} اطلاعات تماس\n{merged}\n{PLACE}\n۱۳۹۶ تا ۱۴۰۱"
+    scope = printed_job._scope(page)
+    assert HEAD in scope
+    assert printed_job._frame(scope) == {"title": TITLE, "company": COMPANY}
+    replies = _group([ROLE, ROLE, "نقش", TITLE, TITLE]) + _group(
+        [PLACE, PLACE, "نام شرکت", COMPANY, COMPANY]
+    )
+    monkeypatch.setattr(printed_job, "read_cells", lambda _: replies)
+    result = confirm_printed_job(_scan(sidebar=True), page, NAME, lambda *_: PLACE)
+    assert result is not None
+    assert result.value == [{"title": TITLE, "company": COMPANY, "from": "1396", "to": "1401"}]
+    changed = page.replace(TITLE, "طراح صنعتی")
+    assert confirm_printed_job(_scan(sidebar=True), changed, NAME, lambda *_: PLACE) is None
+
+
+def test_a_merged_employer_still_conflicts_with_a_second_employer() -> None:
+    page = PAGE.replace(PLACE, f"{COMPANY} :کارفرما | email: editor@example.test")
+    assert printed_job._frame(printed_job._scope(page)) == {"title": "؟", "company": COMPANY}
+    assert not can_confirm_job(page + "\nنام سازمان: دفتر دیگر")
+
+
+@pytest.mark.parametrize(
+    "side",
+    [
+        "موبایل: ۱۳۹۶ تا ۱۴۰۱",
+        "موبایل: ۱۲۳",
+        "ایمیل: ناقص",
+        "آموزش: editor@example.test",
+        "تلفن همراه: ۰۹۰۰۰۰۰۰۰۰۰",
+        "سمت: مسئول فروش",
+        "نام سازمان: شرکت دیگر",
+        "ایمیل: editor@example.test سمت: مسئول فروش",
+    ],
+)
+def test_a_second_column_cannot_hide_other_fields_or_ambiguous_text(side: str) -> None:
+    page = PAGE.replace("نقش: ؟", f"{ROLE} {side}")
+    assert not can_confirm_job(page)
+    assert confirm_printed_job(_scan(sidebar=True), page, NAME, _unused) is None
+
+
+@pytest.mark.parametrize(
     "text",
     [
         PAGE + "\n" + PAGE,
@@ -307,6 +359,48 @@ def test_extra_cells_can_confirm_a_partial_reading_but_cannot_swap_roles(
             assert found.value == [
                 {"title": TITLE, "company": COMPANY, "from": "1396", "to": "1401"}
             ]
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize(
+    "case", ["confirmed", "conflict", "no_label", "duplicate", "no_value", "count_once"]
+)
+def test_a_late_label_uses_earlier_values_only_from_its_own_row(
+    index: int, case: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = PAGE.replace(PLACE, "نام شرکت: ؟")
+    rows = [(ROLE, "نقش", TITLE), (PLACE, "نام شرکت", COMPANY)]
+    first = [_group([line, line, tag, word, word]) for line, tag, word in rows]
+    detail = [[""] * 5 for _ in rows]
+    line, tag, word = rows[index]
+    isolated = "پژوهشگر" if case == "conflict" else word
+    first[index] = _group(["", "", "", isolated, isolated])
+    if case == "count_once":
+        first[index] = _group(["", "", tag, word, ""])
+    detail[index] = {
+        "confirmed": [line, "", "", "", ""],
+        "conflict": [line, line, tag, "", ""],
+        "no_label": ["", "", "", word, word],
+        "duplicate": [rows[1 - index][0], "", "", "", ""],
+        "no_value": ["", "", tag, "", ""],
+        "count_once": ["", "", tag, "", ""],
+    }[case]
+    batches = [first[0] + first[1], detail[0] + detail[1]]
+
+    def batch(views: list[Image.Image]) -> list[str]:
+        replies = batches.pop(0)
+        assert len(views) == len(replies)
+        return replies
+
+    monkeypatch.setattr(printed_job, "read_cells", batch)
+    monkeypatch.setattr(printed_job, "lettering", lambda *args, **kwargs: None)
+    result = confirm_printed_job(_scan(sidebar=True), page, NAME, lambda *_: HEAD)
+    assert not batches
+    if case == "confirmed":
+        assert result is not None
+        assert result.value == [{"title": TITLE, "company": COMPANY, "from": "1396", "to": "1401"}]
+    else:
+        assert result is None
 
 
 @pytest.mark.parametrize(

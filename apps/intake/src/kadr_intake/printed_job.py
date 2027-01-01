@@ -29,18 +29,47 @@ from kadr_intake.resume_fields import (
     _heading,
     _labeled,
     _period,
+    _scan_work_line,
 )
-from kadr_intake.work_block import _YEAR, _lines
+from kadr_intake.work_block import _YEAR, _contact, _lines
 
 _FIELDS = {"title": _ROLES, "company": _COMPANIES}
 _LABELS = _ROLES | _COMPANIES | _PERIODS
 _EXCLUDED = _HISTORY_KEYS | _PERSONAL_KEYS | _OTHER_KEYS | {_heading(x) for x in _LABELS}
 
 
+def _work_column(line: str) -> str:
+    text = re.sub("[؛∶﹕：]", ":", line)
+    if len(text) > 200 or _YEAR.search(normalize_fa(text)):
+        return line
+    cells = text.count(":") == 2 and ("@" in text or sum(c.isdecimal() for c in text) >= 10)
+    if not cells and len(text) > 60:
+        return line
+    choices = set()
+    for gap in re.finditer(r" *[|•] *| +", text):
+        left, right = text[: gap.start()], text[gap.end() :]
+        for job, sidebar in ((left, right), (right, left)):
+            if _heading(job) in _HISTORY_KEYS and _heading(sidebar) in _PERSONAL_KEYS:
+                choices.add(job)
+                continue
+            if not cells or job.count(":") != 1:
+                continue
+            a, _, b = sidebar.partition(":")
+            if not a.strip() or not b.strip():
+                continue
+            if not (_contact(sidebar) or _contact(f"{b}:{a}")):
+                continue
+            candidate = _scan_work_line(job)
+            if _word(_labeled(candidate, _ROLES | _COMPANIES)):
+                choices.add(candidate)
+    return next(iter(choices)) if len(choices) == 1 else line
+
+
 def _scope(page: str) -> list[str]:
     lines = _lines(page)
     if len(lines) < 3 or len(_YEAR.findall(normalize_fa(page))) > 2:
         return []
+    lines = [_work_column(line) for line in lines]
     headings = [i for i, line in enumerate(lines) if _heading(line) in _HISTORY_KEYS]
     if len(headings) > 1:
         return []
@@ -356,6 +385,8 @@ def _both_rows(
             more[i].append((kind, line))
     marked = []
     for i, items in enumerate(more):
+        if not first[i]:
+            items = [*evidence[i], *items]
         current = _add_row(items, fields, rows[i], first[i])
         if current is None or (current and first[i] and current != first[i]):
             return False
