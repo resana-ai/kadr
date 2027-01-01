@@ -373,8 +373,9 @@ async def file_parsed(
                             "confidence": min(0.69, max(0.0, confidence)),
                         }
                         cand.bump()
-                if row.content_type == "application/pdf":
-                    await candidates.corroborate_pdf_contacts(ctx, cand, body.fields, sources)
+                await candidates.corroborate_file_contacts(
+                    ctx, cand, body.fields, sources, row.content_type
+                )
         cand.profile = profile
         cand.field_sources = sources
         candidates.reindex(cand, body.pages)

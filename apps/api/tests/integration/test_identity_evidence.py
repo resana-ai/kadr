@@ -254,3 +254,181 @@ async def test_two_reader_conflicts_only_suppress_an_unrelated_name_suggestion(
         assert (row is not None) == expect_review
         if row is not None:
             assert row.status == "open"
+
+
+@pytest.mark.parametrize("scan_first", [False, True])
+@pytest.mark.parametrize(
+    ("sample", "email", "number", "repeat_mobile", "expect_review"),
+    [
+        (0, "studio@example.org", "+989124802456", True, False),
+        (1, "studio@example.org", "+989124802456", False, True),
+        (2, "studio@example.org", "+989191430204", True, True),
+        (3, "first-reader@example.org", "+989124802456", True, True),
+        (4, "first-reader@example.orq", "+989124802456", True, True),
+        (5, "studio@example.org", "+989191430240", True, True),
+    ],
+)
+async def test_two_different_scan_contacts_only_disambiguate_namesakes(
+    stack: Stack,
+    factory: Factory,
+    scan_first: bool,
+    sample: int,
+    email: str,
+    number: str,
+    repeat_mobile: bool,
+    expect_review: bool,
+) -> None:
+    job = await factory.open_job(title="Editor")
+    service = await stack.as_service("kadr-intake")
+    work = [{"title": "ویراستار", "company": "نشر سپهر", "from": "۱۳۹۸", "to": "۱۴۰۱"}]
+
+    identifier = f"{sample}{int(scan_first)}"
+
+    async def submit(scan: bool) -> str:
+        address = identifier + "." + (email if scan else "first-reader@example.org")
+        raw = number if scan else "+989191430204"
+        mobile = raw[:6] + identifier + raw[8:]
+        response = await service.post(
+            "/internal/v1/intake/applications",
+            json={
+                "tenant_id": stack.org,
+                "job_id": job["id"],
+                "source_type": "import",
+                "source_channel": "zip",
+                "external_id": new_id("ref"),
+                "name": "سارا میرزایی",
+                "core_file_id": new_id("file"),
+                "content_type": "image/jpeg" if scan else "application/pdf",
+                "phones": [mobile],
+                "emails": [address],
+                "contacts_from_ocr": scan,
+            },
+        )
+        assert response.status_code == 200, response.text
+        info = response.json()
+        rating = 0.55 if scan else 0.99
+        result = await service.post(
+            f"/internal/v1/files/{info['file_id']}/parsed",
+            json={
+                "status": "parsed",
+                "fields": {
+                    "experience": {"value": work, "confidence": 0.6},
+                    "email": {"value": address, "confidence": rating},
+                    "phone": {
+                        "value": mobile if not scan or repeat_mobile else "+989367800123",
+                        "confidence": rating,
+                    },
+                },
+            },
+        )
+        assert result.status_code == 200, result.text
+        return str(info["candidate_id"])
+
+    first, last = await submit(scan_first), await submit(not scan_first)
+    assert first != last
+    scan_id = first if scan_first else last
+    async with tenant_session(stack.app.state.sessionmaker, stack.org) as session:
+        scan = await session.get(Candidate, scan_id)
+        assert scan is not None
+        assert scan.merged_into is None
+        assert await delivery_contacts(session, scan_id) == ([], [])
+        for kind in ("email", "phone"):
+            assert scan.field_sources[kind]["low_confidence"] is True
+            if not expect_review:
+                assert scan.field_sources[kind].get("scan_contact_id")
+            if not repeat_mobile:
+                assert "scan_contact_id" not in scan.field_sources[kind]
+        row = await session.scalar(
+            select(DuplicateSuggestion).where(
+                DuplicateSuggestion.candidate_a == min(first, last),
+                DuplicateSuggestion.candidate_b == max(first, last),
+            )
+        )
+        if expect_review:
+            assert row is not None
+            assert row.status == "open"
+        else:
+            assert row is None
+
+
+@pytest.mark.parametrize("origin", ["same", "split", "secondary", "manual", "extra", "retired"])
+async def test_repeated_import_needs_one_current_owner_for_both_channels(
+    stack: Stack, origin: str
+) -> None:
+    work = [{"title": "بازرس", "company": "مرکز پخش", "from": "۱۳۹۷", "to": "۱۴۰۰"}]
+    index = ("same", "split", "secondary", "manual", "extra", "retired").index(origin)
+    email = f"original.{origin}@example.org"
+    phone = f"+98900308953{index}"
+    async with tenant_session(stack.app.state.sessionmaker, stack.org) as session:
+        ctx = await tenant_ctx(None, session, stack.org, stack.app.state.platform)
+
+        def person() -> Candidate:
+            record = Candidate(
+                id=new_id("cand"),
+                tenant_id=stack.org,
+                name="حسن مرندی",
+                profile={"experience": work},
+                field_sources={"name": {"source": "import"}},
+            )
+            reindex(record)
+            session.add(record)
+            return record
+
+        original = person()
+        other = person()
+        repeat = person()
+        owner_phone = _contact(person() if origin == "split" else original, "phone", phone)
+        if origin == "secondary":
+            owner_phone.is_primary = False
+        if origin == "retired":
+            original.deleted_at = ctx.now
+        if origin == "manual":
+            repeat.field_sources = {"name": {"source": "manual"}}
+        if origin == "extra":
+            extra = _contact(repeat, "phone", "+989350077441")
+            extra.is_primary = False
+            session.add(extra)
+        session.add_all(
+            [
+                _contact(original, "email", email),
+                owner_phone,
+                _contact(other, "email", f"desk.{origin}@example.org"),
+                _contact(other, "phone", f"+98911048891{index}"),
+            ]
+        )
+        for kind, value in (("email", email), ("phone", phone)):
+            claim = _contact(repeat, kind, value)
+            claim.claimed = True
+            session.add(claim)
+        await session.flush()
+        for left, right in ((repeat, other), (other, repeat)):
+            suggestions = await suggest_probable_duplicates(ctx, left)
+            await session.flush()
+            peers = {cid for row in suggestions for cid in (row.candidate_a, row.candidate_b)}
+            assert (right.id in peers) is (origin != "same")
+            if left is repeat and origin == "same":
+                assert original.id in peers
+                assert await delivery_contacts(session, repeat.id) == ([], [])
+        assert repeat.merged_into is None
+
+
+async def test_import_disagreement_holds_only_the_contested_channel(stack: Stack) -> None:
+    async with tenant_session(stack.app.state.sessionmaker, stack.org) as session:
+        ctx = await tenant_ctx(None, session, stack.org, stack.app.state.platform)
+        phone = "+989058731646"
+        original, _ = await upsert_candidate(
+            ctx, name="Roya Javadi", emails=["roya-j@example.test"], phones=[phone]
+        )
+        claimed, created = await upsert_candidate(
+            ctx,
+            name="Simin Javadi",
+            emails=["simin-j@example.test"],
+            phones=[phone],
+            source="import",
+            extracted_contacts=True,
+        )
+        assert created
+        assert claimed.id != original.id
+        assert claimed.field_sources["phone"]["low_confidence"] is True
+        assert await delivery_contacts(session, original.id) == (["roya-j@example.test"], [phone])
+        assert await delivery_contacts(session, claimed.id) == (["simin-j@example.test"], [])

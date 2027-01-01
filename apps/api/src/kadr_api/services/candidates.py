@@ -170,7 +170,13 @@ async def delivery_contacts(
             .order_by(CandidateContact.is_primary.desc(), CandidateContact.id)
         )
     )
-    allowed = [row for row in rows if _eligible_contact(candidate, row.kind, row.id)]
+    name = (candidate.field_sources or {}).get("name")
+    imported = isinstance(name, dict) and name.get("source") == "import"
+    allowed = [
+        row
+        for row in rows
+        if not (row.claimed and imported) and _eligible_contact(candidate, row.kind, row.id)
+    ]
     if required and not allowed and (_review_before_linking(candidate) or rows):
         raise ProblemError(409, "contact-review-required")
     return (
@@ -434,6 +440,20 @@ async def attach_contacts(
                 owner = await ctx.session.get(Candidate, taken)
                 keep_claim = owner is not None and _review_before_linking(owner)
             if add and (taken is None or keep_claim):
+                sources = candidate.field_sources or {}
+                name = sources.get("name")
+                if (
+                    taken is not None
+                    and claim
+                    and not have
+                    and isinstance(name, dict)
+                    and name.get("source") == "import"
+                    and kind not in sources
+                ):
+                    candidate.field_sources = {
+                        **sources,
+                        kind: {"source": "import", "confidence": 0.6, "low_confidence": True},
+                    }
                 ctx.session.add(
                     CandidateContact(
                         id=new_id("ot"),
@@ -873,45 +893,97 @@ def _both_channels_differ(left: IdentityContacts, right: IdentityContacts) -> bo
     )
 
 
-async def corroborate_pdf_contacts(
-    ctx: Ctx, candidate: Candidate, fields: dict[str, Any], sources: dict[str, Any]
+async def corroborate_file_contacts(
+    ctx: Ctx,
+    candidate: Candidate,
+    fields: dict[str, Any],
+    sources: dict[str, Any],
+    content_type: str | None,
 ) -> None:
+    is_pdf = content_type == "application/pdf"
+    if not is_pdf and content_type not in {"image/jpeg", "image/png"}:
+        return
     pending = {
-        kind
+        kind: record
         for kind in ("email", "phone")
-        if (record := sources.get(kind))
-        and isinstance(record, dict)
-        and record.get("source") == "pdf-layout"
+        if isinstance(record := sources.get(kind), dict)
+        and record.get("source") in ("pdf-layout", "ocr")
         and record.get("low_confidence")
+        and "reviewed_contact_id" not in record
     }
     if not pending:
         return
-    rows = await ctx.session.scalars(
-        select(CandidateContact).where(
-            CandidateContact.tenant_id == ctx.tenant,
-            CandidateContact.candidate_id == candidate.id,
-            CandidateContact.kind.in_(pending),
+    rows = list(
+        await ctx.session.scalars(
+            select(CandidateContact).where(
+                CandidateContact.tenant_id == ctx.tenant,
+                CandidateContact.candidate_id == candidate.id,
+                CandidateContact.kind.in_(pending.keys()),
+            )
         )
     )
-    entries = list(rows)
-    for kind in pending:
-        record = dict(sources[kind])
+    scans = {}
+    for kind, original in pending.items():
+        record = dict(original)
         record.pop("layout_contact_id", None)
+        record.pop("scan_contact_id", None)
         sources[kind] = record
-        items = [row for row in entries if row.kind == kind]
+        items = [row for row in rows if row.kind == kind]
         field = fields.get(kind)
         if (
             len(items) != 1
             or not items[0].is_primary
             or items[0].claimed
             or not isinstance(field, dict)
-            or field.get("source") != "pdf-layout"
             or not isinstance(field.get("value"), str)
         ):
             continue
         normalize = normalize_email if kind == "email" else normalize_phone
-        if normalize(field["value"]) == items[0].value_normalized:
-            record["layout_contact_id"] = items[0].id
+        if normalize(field["value"]) != items[0].value_normalized:
+            continue
+        if record["source"] == "pdf-layout":
+            if is_pdf and field.get("source") == "pdf-layout":
+                record["layout_contact_id"] = items[0].id
+        elif (
+            field.get("source") in (None, "ocr")
+            and isinstance(score := field.get("confidence"), (float, int))
+            and not isinstance(score, bool)
+            and 0.4 <= score <= 1
+        ):
+            scans[kind] = items[0].id
+    if scans.keys() == {"email", "phone"}:
+        for kind, contact_id in scans.items():
+            sources[kind]["scan_contact_id"] = contact_id
+
+
+def _possible_misread(first: str, second: str) -> bool:
+    if len(first) > len(second):
+        first, second = second, first
+    if len(second) - len(first) > 1:
+        return False
+    if len(first) < len(second):
+        index = next((i for i, c in enumerate(first) if c != second[i]), len(first))
+        return first[index:] == second[index + 1 :]
+    changed = [i for i, c in enumerate(first) if c != second[i]]
+    if len(changed) < 2:
+        return True
+    if len(changed) != 2:
+        return False
+    i, j = changed
+    return i + 1 == j and first[i] == second[j] and first[j] == second[i]
+
+
+def _distinct_channels(left: IdentityContacts, right: IdentityContacts, *, scanned: bool) -> bool:
+    if not _both_channels_differ(left, right):
+        return False
+    if not scanned:
+        return True
+    return all(
+        not _possible_misread(a, b)
+        for kind in ("email", "phone")
+        for a in left[kind]
+        for b in right[kind]
+    )
 
 
 def _contact_for_distinction(candidate: Candidate, contact: CandidateContact) -> bool:
@@ -921,10 +993,68 @@ def _contact_for_distinction(candidate: Candidate, contact: CandidateContact) ->
     return (
         contact.is_primary
         and isinstance(source, dict)
-        and source.get("source") == "pdf-layout"
-        and source.get("layout_contact_id") == contact.id
         and "reviewed_contact_id" not in source
+        and (
+            (source.get("source") == "pdf-layout" and source.get("layout_contact_id") == contact.id)
+            or (source.get("source") == "ocr" and source.get("scan_contact_id") == contact.id)
+        )
     )
+
+
+async def _repeated_import_contacts(
+    ctx: Ctx, people: dict[str, Candidate], rows: dict[str, list[CandidateContact]]
+) -> dict[str, IdentityContacts]:
+    claims: dict[str, dict[str, str]] = {}
+    for key, items in rows.items():
+        if len(items) != 2 or not all(row.claimed and row.is_primary for row in items):
+            continue
+        sources = people[key].field_sources or {}
+        name = sources.get("name")
+        if not isinstance(name, dict) or name.get("source") != "import":
+            continue
+        pair = {row.kind: row.value_normalized for row in items}
+        if pair.keys() != {"email", "phone"}:
+            continue
+        if any(
+            isinstance(source := sources.get(kind), dict)
+            and (source.get("source") == "manual" or "reviewed_contact_id" in source)
+            for kind in pair
+        ):
+            continue
+        if (
+            normalize_email(pair["email"]) == pair["email"]
+            and normalize_phone(pair["phone"]) == pair["phone"]
+        ):
+            claims[key] = pair
+    if not claims:
+        return {}
+    owners = await ctx.session.execute(
+        select(CandidateContact, Candidate.field_sources)
+        .join(Candidate, CandidateContact.candidate_id == Candidate.id)
+        .where(
+            Candidate.tenant_id == ctx.tenant,
+            CandidateContact.tenant_id == ctx.tenant,
+            CandidateContact.claimed.is_(False),
+            CandidateContact.is_primary.is_(True),
+            Candidate.merged_into.is_(None),
+            Candidate.deleted_at.is_(None),
+            CandidateContact.value_normalized.in_(
+                {value for pair in claims.values() for value in pair.values()}
+            ),
+        )
+    )
+    by_value: dict[tuple[str, str], str] = {}
+    for contact, fields in owners:
+        entry = (fields or {}).get(contact.kind)
+        if isinstance(entry, dict) and entry.get("reviewed_contact_id", contact.id) != contact.id:
+            continue
+        by_value[contact.kind, contact.value_normalized] = contact.candidate_id
+    confirmed: dict[str, IdentityContacts] = {}
+    for key, pair in claims.items():
+        owner = by_value.get(("email", pair["email"]))
+        if owner and owner != key and owner == by_value.get(("phone", pair["phone"])):
+            confirmed[key] = {kind: {value} for kind, value in pair.items()}
+    return confirmed
 
 
 async def _distinct_namesakes(ctx: Ctx, candidate: Candidate, matches: list[Candidate]) -> set[str]:
@@ -939,20 +1069,32 @@ async def _distinct_namesakes(ctx: Ctx, candidate: Candidate, matches: list[Cand
         select(CandidateContact).where(
             CandidateContact.tenant_id == ctx.tenant,
             CandidateContact.candidate_id.in_(people.keys()),
-            CandidateContact.claimed.is_(False),
             CandidateContact.kind.in_(("email", "phone")),
         )
     )
     contacts: dict[str, IdentityContacts] = {key: {} for key in people}
+    by_person: dict[str, list[CandidateContact]] = {}
     for row in rows:
-        if not _contact_for_distinction(people[row.candidate_id], row):
+        by_person.setdefault(row.candidate_id, []).append(row)
+        if row.claimed or not _contact_for_distinction(people[row.candidate_id], row):
             continue
         normalize = normalize_email if row.kind == "email" else normalize_phone
         value = normalize(row.value_normalized)
         if value:
             contacts[row.candidate_id].setdefault(row.kind, set()).add(value)
+    repeated = await _repeated_import_contacts(ctx, people, by_person)
+    contacts.update(repeated)
     own = contacts.pop(candidate.id)
-    return {key for key, other in contacts.items() if _both_channels_differ(own, other)}
+    scans = {
+        key
+        for key, person in people.items()
+        if key in repeated or _unreviewed_scan(person, "email") or _unreviewed_scan(person, "phone")
+    }
+    return {
+        key
+        for key, other in contacts.items()
+        if _distinct_channels(own, other, scanned=key in scans or candidate.id in scans)
+    }
 
 
 async def suggest_probable_duplicates(ctx: Ctx, candidate: Candidate) -> list[DuplicateSuggestion]:

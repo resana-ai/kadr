@@ -63,15 +63,22 @@ async def test_applying_again_makes_a_record_of_its_own_because_a_typed_number_p
 ) -> None:
     sara = await stack.as_user("sara")
     job = await factory.open_job(title="Repeat Applicant Role")
-    person = {"name": "Mahsa Kazemi", "phone": "09351110011", "email": "mahsa.k@example.com"}
-    first = await factory.apply(job["id"], **person, cover_letter="My own words")
+    phone = "09351110011"
+    email = "mahsa.k@example.com"
+    first = await factory.apply(
+        job["id"], name="Mahsa Kazemi", phone=phone, email=email, cover_letter="My own words"
+    )
     await stack.settle()
     before = (await sara.get(f"/v1/applications/{first['application_id']}")).json()
     fresh = await factory.apply(
         job["id"], name="Reza Ahmadi", phone="09351110012", email="reza.a@example.com"
     )
     again = await factory.apply(
-        job["id"], **{**person, "name": "Omid Tavakoli"}, cover_letter="Someone else's words"
+        job["id"],
+        name="Omid Tavakoli",
+        phone=phone,
+        email=email,
+        cover_letter="Someone else's words",
     )
     await stack.settle()
     assert again["application_id"] != first["application_id"]
