@@ -1,16 +1,44 @@
 #!/usr/bin/env bash
+set +x
 set -euo pipefail
-: "${REFERENCE:?missing digest reference}" "${ARCH:?missing architecture}"
-[[ "$REFERENCE" =~ ^ghcr\.io/[a-z0-9./_-]+@sha256:[0-9a-f]{64}$ ]]
+: "${COMPONENT:?missing application name}" "${ARCH:?missing architecture}"
 [[ "$ARCH" == amd64 || "$ARCH" == arm64 ]]
-docker pull --platform "linux/$ARCH" "$REFERENCE"
-container="$(docker run -d --network none --platform "linux/$ARCH" "$REFERENCE")"
-trap 'docker rm -f "$container" > /dev/null' EXIT
-docker exec -i -e "EXPECTED_ARCH=$ARCH" "$container" node - <<'NODE'
+case "$COMPONENT" in
+  web|careers) ;;
+  *) echo "Unknown web application" >&2; exit 1 ;;
+esac
+if [[ $# == 1 && "$1" == --built ]]; then
+  [[ "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]]
+  image="ci/$COMPONENT:$GITHUB_SHA"
+else
+  [[ $# == 0 && "${REFERENCE:-}" =~ ^ghcr\.io/[a-z0-9./_-]+@sha256:[0-9a-f]{64}$ ]]
+  image="$REFERENCE"
+  docker pull --platform "linux/$ARCH" "$image"
+fi
+
+start() {
+  local opts=(--env ENVIRONMENT=production)
+  local url="https://$COMPONENT.kadr.example.invalid"
+  if [[ "$COMPONENT" == careers ]]; then
+    CAREERS_SECRET=$(openssl rand -hex 32)
+    CAREERS_REVALIDATE_SECRET=$(openssl rand -hex 32)
+    export CAREERS_SECRET CAREERS_REVALIDATE_SECRET
+    opts+=(--env "CAREERS_PUBLIC_URL=$url" --env CAREERS_SECRET --env CAREERS_REVALIDATE_SECRET)
+  else
+    OIDC_CLIENT_SECRET=$(openssl rand -hex 32)
+    export OIDC_CLIENT_SECRET
+    opts+=(--env "WEB_PUBLIC_URL=$url" --env OIDC_CLIENT_SECRET)
+  fi
+  docker run -d --pull=never --network none --platform "linux/$ARCH" "${opts[@]}" "$image"
+}
+container=$(start)
+trap 'docker rm -f "$container" >/dev/null' EXIT
+if docker exec -i -e "EXPECTED_ARCH=$ARCH" "$container" node - <<'NODE'
 const assert = require("node:assert/strict");
 const { setTimeout: pause } = require("node:timers/promises");
 
 async function check() {
+  assert.equal(process.env.ENVIRONMENT, "production");
   assert.equal(process.arch, process.env.EXPECTED_ARCH === "arm64" ? "arm64" : "x64");
   const ports = new Map([["web", "3000"], ["careers", "3100"]]);
   const port = ports.get(process.env.APP);
@@ -34,3 +62,8 @@ check().catch(error => {
   process.exitCode = 1;
 });
 NODE
+then
+  exit 0
+fi
+docker inspect --format 'Standalone service {{.State.Status}} (exit {{.State.ExitCode}}, OOM {{.State.OOMKilled}})' "$container" >&2
+exit 1

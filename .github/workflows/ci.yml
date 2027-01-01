@@ -175,6 +175,12 @@ jobs:
             --set "*.tags=ci/${{ matrix.component }}:${{ github.sha }}" \
             --set "*.cache-from=type=gha,scope=${{ matrix.component }}" \
             --set "*.cache-to=type=gha,mode=max,scope=${{ matrix.component }}"
+      - name: Start the production web image and check its HTTP response
+        if: matrix.component == 'web' || matrix.component == 'careers'
+        env:
+          COMPONENT: ${{ matrix.component }}
+          ARCH: amd64
+        run: bash .github/scripts/check-native.sh --built
       - name: Scan ${{ matrix.component }} for known vulnerabilities
         run: |
           for attempt in 1 2 3 4; do docker pull --quiet "$MIRROR/aquasec/trivy:0.65.0" && break; sleep $((attempt * 15)); done
