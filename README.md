@@ -73,6 +73,12 @@ Free includes 100 AI screenings per month. Team includes 1,000 and costs 39,000,
 
 ![Review an applicant’s résumé, skills and recent role before opening the application.](docs/images/detail.png)
 
+### Bring an existing shortlist into a job
+
+Choose a job in **Imports**, then attach a CSV or a ZIP of résumés. For a spreadsheet, check the first rows against the column names. Map **Full name** and either **Email** or **Phone** before you start. Use import history to [review unreadable files and possible duplicates](docs/guide/en/features.md#topic-import-candidates) before uploading a second time.
+
+![A mapped CSV with three candidates, a destination job and the import history.](docs/images/spreadsheet.png)
+
 ### Find the person behind an application
 
 Use the candidate directory to find someone who applied to more than one role. Open the relevant application before taking action. Each application has its own history and stage.
@@ -80,6 +86,12 @@ Use the candidate directory to find someone who applied to more than one role. O
 **[Find candidates by skill, tag or city.](docs/guide/en/features.md)**
 
 ![Find candidates by skill, tag or city.](docs/images/page.png)
+
+### Give the interview team a common question
+
+Open **Jobs → Interview guides** and choose a stage. For a backend role, ask how the applicant would roll out a schema change without downtime. Add a follow-up about when to stop the rollout. Each interviewer can now [rate the same skills and record the evidence](docs/guide/en/features.md#topic-interview-scorecards).
+
+![Stage-specific questions, interview duration and attributes in an engineering interview guide.](docs/images/interview-guide.png)
 
 ## AI agents and human review
 
@@ -121,6 +133,12 @@ sequenceDiagram
 
 > [!CAUTION]
 > A missing detail in a parsed résumé can change a screening result. Open the source document and record a human decision before declining a candidate.
+
+### Preview a rule before it runs
+
+In **Settings → Automation**, choose **An application arrives** and select the application owner as the recipient. Write the reminder, then choose **Try on past applications**. Review which records matched and whether the rule would send a message. In this preview the rule matches all eight applications from the last 90 days. The preview sends nothing.
+
+![A team reminder with a historical trial, the recipient and a human review option.](docs/images/automation.png)
 
 **[Check the job funnel, screening criteria and hiring team before publishing a role.](docs/guide/en/features.md)**
 

@@ -290,6 +290,8 @@ A correction records your assessment. The comparison uses confirmed criteria and
 
 <p align="center"><img src="../figures/guide-import-candidates.svg" alt="Import candidates and check duplicates" width="496"></p>
 
+![CSV preview with a destination job and three columns matched to candidate fields.](../../images/spreadsheet.png)
+
 Open Imports with candidate import permission and a job to import into. Use records your organization is authorized to process.
 
 ### Steps
@@ -362,6 +364,10 @@ X capture excludes timeline posts. Capturing a profile grants no permission to c
 ## Submit an interview scorecard
 
 <p align="center"><img src="../figures/guide-interview-scorecards.svg" alt="Submit an interview scorecard" width="496"></p>
+
+The hiring team sets the questions and attributes for each stage in **Jobs → Interview guides**. Check which stage you are about to assess. The phone screen and technical interview can use different questions.
+
+![Interview questions and attributes for each stage of a backend engineering role.](../../images/interview-guide.png)
 
 Go to Interviews and open an interview assigned to you under the items waiting for feedback.
 
