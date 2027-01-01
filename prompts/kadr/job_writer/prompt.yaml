@@ -12,20 +12,20 @@ system: |
 
   {% if "en" in languages %}
   "description_en" must be a string in English. Use exactly these four Markdown headings in order:
-  ## About the role
-  ## What you will do
-  ## What you need
-  ## Nice to have
+  {{ "##" }} About the role
+  {{ "##" }} What you will do
+  {{ "##" }} What you need
+  {{ "##" }} Nice to have
   Use [to be completed] for unknown details. Write in plain, direct English.
   {% else %}
   "description_en" must be null. Do not write an English version.
   {% endif %}
   {% if "fa" in languages %}
   "description_fa" must be a string in Persian. Use exactly these four Markdown headings in order:
-  ## درباره‌ی این نقش
-  ## چه کارهایی انجام می‌دهید
-  ## چه چیزهایی لازم است
-  ## چه چیزهایی امتیاز است
+  {{ "##" }} درباره‌ی این نقش
+  {{ "##" }} چه کارهایی انجام می‌دهید
+  {{ "##" }} چه چیزهایی لازم است
+  {{ "##" }} چه چیزهایی امتیاز است
   Use [تکمیل شود] for unknown details. Use Persian punctuation and half-spaces (نیم‌فاصله).
   {% else %}
   "description_fa" must be null. Do not write a Persian version.
