@@ -8,7 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime as GraphRuntime
-from langgraph.types import Command, interrupt
+from langgraph.types import Command, StateSnapshot, interrupt
 
 from kadr_platform.agentic import tools as toolkit
 from kadr_platform.agentic.bench import (
@@ -130,12 +130,8 @@ async def act(
     run.steps = [*run.steps[:-1], step]
     run.updated_at = now()
     if outcome["status"] == "pending_approval":
-        run.status = "waiting_approval"
-        run.pending_approval_id = outcome.get("approval_id")
-        await tell_owner(session, bench.rt, run, "approval_requested", step["thought"] or name)
-        await report_to_parent(session, run)
-        await session.commit()
-        waiting = {"approval_id": run.pending_approval_id, "tool": name, "step": step["n"]}
+        bench.approval_detail = step["thought"] or name
+        waiting = {"approval_id": step["approval_id"], "tool": name, "step": step["n"]}
         return Command(
             goto="approve", update={"messages": [_observed(call_id, step)], "waiting": waiting}
         )
@@ -152,12 +148,10 @@ async def resolve(
 ) -> Command[Literal["think", "approve"]]:
     bench = runtime.context
     session, run = bench.session, bench.run
-    await replay_approved(bench)
+    pending = await replay_approved(bench)
     run.updated_at = now()
-    if run.status == "waiting_approval":
-        await report_to_parent(session, run)
-        await session.commit()
-        waiting = {"approval_id": run.pending_approval_id, "step": len(run.steps)}
+    if pending is not None:
+        waiting = {"approval_id": pending["approval_id"], "step": pending["n"]}
         return Command(goto="approve", update={"waiting": waiting, "verdict": None})
     await session.commit()
     return Command(goto="think", update={"waiting": None, "verdict": None})
@@ -216,6 +210,30 @@ def verdict(run: CopilotRun) -> dict[str, Any]:
     }
 
 
+async def publish_approval(bench: Bench, snapshot: StateSnapshot) -> None:
+    run = bench.run
+    step = run.steps[-1] if run.steps else {}
+    approval_id = step.get("approval_id")
+    if (
+        not isinstance(approval_id, str)
+        or not approval_id
+        or step.get("status") != "pending_approval"
+        or step.get("decision")
+        or not snapshot.next
+        or len(snapshot.interrupts) != 1
+        or not isinstance(waiting := snapshot.interrupts[0].value, dict)
+        or waiting.get("approval_id") != approval_id
+    ):
+        raise ProblemError(409, "checkpoint_missing", "the approval could not be checkpointed")
+    run.status = "waiting_approval"
+    run.pending_approval_id = approval_id
+    run.updated_at = now()
+    if bench.approval_detail is not None:
+        await tell_owner(bench.session, bench.rt, run, "approval_requested", bench.approval_detail)
+    await report_to_parent(bench.session, run)
+    await bench.session.commit()
+
+
 async def advance(bench: Bench) -> bool:
     graph = await compiled(bench.rt)
     config = thread(bench.run.id)
@@ -232,6 +250,9 @@ async def advance(bench: Bench) -> bool:
         else:
             payload = {"messages": []}
         result = await graph.ainvoke(payload, config, context=bench, durability="sync")
+        if result.get("__interrupt__"):
+            await publish_approval(bench, await graph.aget_state(config))
+            return True
     finally:
         var_child_runnable_config.reset(token)
-    return bool(result.get("__interrupt__"))
+    return False

@@ -223,6 +223,7 @@ def test_past_steps_become_a_tool_calling_transcript() -> None:
     assert waited.content == "pending_approval, then approved by the person: null"
     assert isinstance(retried, AIMessage)
     assert isinstance(done, ToolMessage)
+    assert isinstance(done.content, str)
     assert done.content.startswith("ok (the action the person approved; it is done, do not repeat")
     assert done.content.endswith('{"published": true}')
 
@@ -282,7 +283,9 @@ def test_deep_run_bookkeeping_is_keyed_by_the_tool_call() -> None:
         "no such file",
         True,
     )
-    update = Command(update={"todos": [], "messages": [ToolMessage("Updated", tool_call_id="c")]})
+    update: Command[str] = Command(
+        update={"todos": [], "messages": [ToolMessage("Updated", tool_call_id="c")]}
+    )
     assert deep.said(update) == ("Updated", False)
     assert deep.said(Command(update={"files": {}})) == ("", False)
     assert deep.PLAN == "resana.write_todos"

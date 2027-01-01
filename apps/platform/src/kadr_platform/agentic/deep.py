@@ -33,10 +33,8 @@ from kadr_platform.agentic.bench import (
     child_summary,
     now,
     replay_approved,
-    report_to_parent,
     result_text,
     taken,
-    tell_owner,
     why_not,
 )
 from kadr_platform.agentic.models import text_of
@@ -47,7 +45,7 @@ from kadr_platform.agentic.prompting import (
     _step_outcome,
     _unread,
 )
-from kadr_platform.agentic.runner import checkpoints, verdict
+from kadr_platform.agentic.runner import checkpoints, publish_approval, verdict
 from kadr_platform.errors import ProblemError
 from kadr_platform.models import CopilotRun
 from kadr_platform.runtime import Runtime
@@ -103,18 +101,6 @@ def said(reply: ToolMessage | Command[Any]) -> tuple[str, bool]:
     return "", False
 
 
-async def park(bench: Bench, approval_id: str | None, detail: str) -> None:
-    run = bench.run
-    if run.status == "waiting_approval" and run.pending_approval_id == approval_id:
-        return
-    run.status = "waiting_approval"
-    run.pending_approval_id = approval_id
-    run.updated_at = now()
-    await tell_owner(bench.session, bench.rt, run, "approval_requested", detail)
-    await report_to_parent(bench.session, run)
-    await bench.session.commit()
-
-
 async def hand_over(bench: Bench, slug: str, task: str, call_id: str) -> CopilotRun:
     session, run = bench.session, bench.run
     step = next((s for s in chain(run, call_id) if s.get("child_run_id")), None)
@@ -151,10 +137,10 @@ async def hand_over(bench: Bench, slug: str, task: str, call_id: str) -> Copilot
                 mine["approval_id"] = child.pending_approval_id
         run.steps = steps
         run.updated_at = now()
-        await session.commit()
         if child.status != "waiting_approval":
+            await session.commit()
             return child
-        await park(bench, child.pending_approval_id, task)
+        bench.approval_detail = task
         interrupt(
             {
                 "approval_id": child.pending_approval_id,
@@ -392,7 +378,8 @@ class Ledger(AgentMiddleware[Any, Any, Any]):
         }
         run.steps = [*run.steps[:-1], step]
         run.updated_at = now()
-        await session.commit()
+        if step["status"] != "pending_approval":
+            await session.commit()
 
     async def _gateway(self, request: ToolCallRequest, name: str) -> ToolMessage:
         bench = self.bench
@@ -407,14 +394,16 @@ class Ledger(AgentMiddleware[Any, Any, Any]):
             decision = last.get("decision")
             if decision is None:
                 approval_id = str(last.get("approval_id") or "") or None
-                await park(bench, approval_id, str(last.get("thought") or name))
+                if not last.get("approved_retry"):
+                    bench.approval_detail = str(last.get("thought") or name)
                 interrupt({"approval_id": approval_id, "tool": name, "step": last.get("n")})
                 continue
             if decision != "approved" or last.get("replayed"):
                 return self._told(request, last)
-            await replay_approved(bench)
+            pending = await replay_approved(bench)
             run.updated_at = now()
-            await bench.session.commit()
+            if pending is None:
+                await bench.session.commit()
         raise ProblemError(409, "approval_loop", "the approval for this step could not be settled")
 
 
@@ -478,10 +467,11 @@ async def advance(bench: Bench) -> bool:
         else:
             payload = {"messages": [HumanMessage(bench.run.goal)]}
         result = await agent.ainvoke(payload, config, durability="sync")
+        if result.get("__interrupt__"):
+            await publish_approval(bench, await agent.aget_state(config))
+            return True
     finally:
         var_child_runnable_config.reset(token)
-    if result.get("__interrupt__"):
-        return True
     messages = result.get("messages") or []
     reply = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
     thought = str(reply.additional_kwargs.get("thought") or "") if reply is not None else ""

@@ -197,7 +197,9 @@ async def _rpc(core: httpx.AsyncClient, method: str, params: dict[str, Any]) -> 
     )
     assert res.status_code == 200, res.text
     body: dict[str, Any] = res.json()
-    return body["result"]
+    result = body["result"]
+    assert isinstance(result, dict)
+    return result
 
 
 async def test_one_mcp_url_serves_every_product_and_keeps_people_in_charge(

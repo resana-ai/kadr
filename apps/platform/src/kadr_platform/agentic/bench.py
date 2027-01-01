@@ -200,6 +200,7 @@ class Bench:
     launch: Launch
     ready: bool = False
     note: str | None = None
+    approval_detail: str | None = None
     specialist: team.Agent | None = None
     tools: list[mcp_gateway.Tool] = field(default_factory=list)
     by_name: dict[str, mcp_gateway.Tool] = field(default_factory=dict)
@@ -457,18 +458,16 @@ async def delegate(bench: Bench, arguments: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def replay_approved(bench: Bench) -> None:
+async def replay_approved(bench: Bench) -> dict[str, Any] | None:
     run = bench.run
     steps = [dict(s) for s in run.steps]
+    pending = None
     for step in steps:
         if step.get("decision") == "approved" and not step.get("replayed"):
             step["replayed"] = True
             outcome = await bench.gateway(
                 str(step["tool"]), _arguments(json.dumps(step.get("arguments") or {})), None
             )
-            if outcome["status"] == "pending_approval":
-                run.status = "waiting_approval"
-                run.pending_approval_id = outcome.get("approval_id")
             steps.append(
                 {
                     "n": len(steps) + 1,
@@ -484,4 +483,8 @@ async def replay_approved(bench: Bench) -> None:
                     "at": now().isoformat(),
                 }
             )
+            if outcome["status"] == "pending_approval":
+                pending = steps[-1]
+                break
     run.steps = steps
+    return pending

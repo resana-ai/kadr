@@ -482,7 +482,18 @@ async def decide(
     decision: str,
     background: bool = True,
 ) -> CopilotRun:
-    if run.pending_approval_id != approval_id:
+    if run.parent_id:
+        parent = await session.get(
+            CopilotRun, run.parent_id, populate_existing=True, with_for_update=True
+        )
+        if (
+            parent is None
+            or parent.status != "waiting_approval"
+            or parent.pending_approval_id != approval_id
+        ):
+            raise ProblemError(409, "not_waiting", "this run is not waiting for that approval")
+    await session.refresh(run, with_for_update=True)
+    if run.status != "waiting_approval" or run.pending_approval_id != approval_id:
         raise ProblemError(409, "not_waiting", "this run is not waiting for that approval")
     handed = next(
         (
@@ -507,7 +518,7 @@ async def decide(
         )
         await session.refresh(run)
         return run
-    row = await session.get(Approval, approval_id)
+    row = await session.get(Approval, approval_id, populate_existing=True, with_for_update=True)
     if row is None or row.org_id != run.org_id:
         raise not_found("approval")
     if not await agents.can_decide(session, row, user.id) and row.subject != user.id:

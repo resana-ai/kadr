@@ -43,7 +43,7 @@ async def drive(rt: Runtime, run_id: str, *, inline: bool = False, mode: str | N
     await runner.compiled(rt)
     async with rt.sessionmaker() as session:
         run = await session.get(CopilotRun, run_id)
-        if run is None or run.status in ("done", "failed"):
+        if run is None or run.status != "running":
             return
         user = await session.get(User, run.user_id)
         org = await session.get(Org, run.org_id)
@@ -56,21 +56,26 @@ async def drive(rt: Runtime, run_id: str, *, inline: bool = False, mode: str | N
         bench = Bench(
             rt=rt, session=session, run=run, user=user, org=org, config=config, launch=_inline
         )
+        failure = None
         try:
             if not deep_run and run.steps and not run.parent_id:
                 deep_run = await deep.parked(rt, run.id)
             if await (deep.advance(bench) if deep_run else runner.advance(bench)):
                 return
         except LlmUnavailableError:
-            run.status = "failed"
-            run.answer = "The AI service did not answer; try again in a moment."
+            failure = "The AI service did not answer; try again in a moment."
         except ProblemError as exc:
-            run.status = "failed"
-            run.answer = f"The run stopped: {exc.detail}"
+            failure = f"The run stopped: {exc.detail}"
         except Exception as exc:
             log.exception("copilot.run_failed", run_id=run_id)
+            failure = f"The run stopped: {type(exc).__name__}"
+        if failure is not None:
+            await session.rollback()
+            await session.refresh(run)
+            if run.status != "running":
+                return
             run.status = "failed"
-            run.answer = f"The run stopped: {type(exc).__name__}"
+            run.answer = failure
         run.updated_at = now()
         if run.status in ("done", "failed"):
             await tell_owner(session, rt, run, "copilot_done", run.answer or run.status)

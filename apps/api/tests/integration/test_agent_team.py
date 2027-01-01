@@ -639,8 +639,8 @@ async def test_an_outside_mcp_server_joins_the_catalog_under_the_same_rules(
         },
     )
     assert saved.status_code == 200, saved.text
-    tools = {t["name"] for t in (await core.get("/platform/v1/copilot/tools")).json()["items"]}
-    assert f"{slug}.postMessage" not in tools
+    names = {t["name"] for t in (await core.get("/platform/v1/copilot/tools")).json()["items"]}
+    assert f"{slug}.postMessage" not in names
     await owner.put(
         "/platform/v1/copilot/settings",
         json={"autonomy": "ask", "products": [], "max_steps": 8, "instructions": ""},
@@ -664,8 +664,8 @@ async def test_an_outside_mcp_server_joins_the_catalog_under_the_same_rules(
 
     assert (await owner.delete(f"/platform/v1/copilot/connectors/{slug}")).status_code == 204
     mcp_gateway.clear_cache()
-    tools = {t["name"] for t in (await core.get("/platform/v1/copilot/tools")).json()["items"]}
-    assert not any(name.startswith(f"{slug}.") for name in tools)
+    names = {t["name"] for t in (await core.get("/platform/v1/copilot/tools")).json()["items"]}
+    assert not any(name.startswith(f"{slug}.") for name in names)
     assert (await owner.delete(f"/platform/v1/copilot/connectors/{slug}")).status_code == 404
 
 

@@ -78,6 +78,110 @@ async def _parked(stack: Stack, run_id: str) -> Any:
     return await graph.aget_state(runner.thread(run_id))
 
 
+@pytest.mark.parametrize("mode", ["steps", "deep", "delegated"])
+async def test_a_decision_is_visible_only_after_the_interrupt_is_saved(
+    stack: Stack, platform_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    from kadr_platform.agentic import deep, runner
+    from kadr_platform.errors import ProblemError
+    from kadr_platform.models import Approval, User
+    from kadr_platform.services import copilot
+
+    await _register(stack, platform_env)
+    product = platform_env["__product"]
+    product.calls.clear()
+    writer, reader = stack.prt, platform_env["__app"].state.rt
+    tool = "fori__publish_job" if mode == "deep" else "fori.publish_job"
+    plans = [call(tool, {"job_id": "job_fake_1"})]
+    replies = [finish("Published after approval.")]
+    if mode == "delegated":
+        task = "Publish the open backend developer job job_fake_1 on the careers site"
+        plans.insert(0, call("task", {"description": task, "subagent_type": "shifts"}))
+        replies.insert(0, finish("Published job_fake_1."))
+    monkeypatch.setattr(writer, "llm", ScriptedLlm(plans))
+    monkeypatch.setattr(reader, "llm", ScriptedLlm(replies))
+    store = runner.checkpoints(writer)
+    saver = await store.saver()
+    assert store.durable
+    write = type(saver).aput_writes
+    reached, release = anyio.Event(), anyio.Event()
+    thread_id = ""
+
+    async def gated(target: Any, config: Any, writes: Any, *args: Any, **kwargs: Any) -> None:
+        current = config["configurable"]["thread_id"]
+        if current == thread_id and any(key == "__interrupt__" for key, _ in writes):
+            reached.set()
+            await release.wait()
+        await write(target, config, writes, *args, **kwargs)
+
+    monkeypatch.setattr(type(saver), "aput_writes", gated)
+    core = await _core(stack, "sara")
+    async with core, writer.sessionmaker() as session:
+        user = await session.get(User, stack.uid("sara"))
+        assert user is not None
+        run = await copilot.start(
+            session,
+            writer,
+            org_id=stack.org,
+            user=user,
+            goal="Publish this job",
+            locale="en",
+            mode="steps" if mode == "steps" else "deep",
+        )
+        thread_id = run.id if mode == "steps" else deep.deep_thread(run.id)
+        path = f"{RUNS}/{run.id}"
+        try:
+            with anyio.fail_after(20):
+                await reached.wait()
+            before = (await core.get(path)).json()
+            if mode == "delegated" and before["status"] == "running":
+                child = before["children"][0]
+                assert child["status"] == "waiting_approval"
+                early = await core.post(
+                    f"{RUNS}/{child['id']}/decisions",
+                    json={"approval_id": child["pending_approval_id"], "decision": "approve"},
+                )
+                assert early.status_code == 409, early.text
+        finally:
+            release.set()
+        waiting = await _wait(core, run.id, "waiting_approval", "failed")
+        assert before["status"] == "running"
+        assert before["pending_approval_id"] is None
+        assert [s["status"] for s in before["steps"]] == ["running"]
+        assert not product.calls
+        assert waiting["status"] == "waiting_approval", waiting
+        config = runner.thread(run.id) if mode == "steps" else deep.thread(run.id)
+        checkpoint = await saver.aget_tuple(config)
+        assert checkpoint is not None
+        assert any(key == "__interrupt__" for _, key, _ in checkpoint.pending_writes or [])
+        await session.refresh(run)
+        approval_id = waiting["pending_approval_id"]
+        assert approval_id
+        assert run.pending_approval_id == approval_id
+        approval = await session.get(Approval, approval_id)
+        assert approval is not None
+        assert approval.status == "pending"
+        accepted = await core.post(
+            f"{path}/decisions", json={"approval_id": approval_id, "decision": "approve"}
+        )
+        assert accepted.status_code == 202, accepted.text
+        complete = await _wait(core, run.id, "done", "failed")
+        assert complete["status"] == "done", complete
+        assert complete["answer"] == "Published after approval."
+        with pytest.raises(ProblemError) as stale:
+            await copilot.decide(
+                session,
+                writer,
+                run=run,
+                user=user,
+                approval_id=approval_id,
+                decision="approve",
+                background=False,
+            )
+        assert stale.value.code == "not_waiting"
+        assert [c["tool"] for c in product.calls] == ["publish_job"]
+
+
 async def test_a_waiting_run_is_parked_on_a_checkpoint_another_worker_can_resume(
     stack: Stack, platform_env: dict[str, Any]
 ) -> None:
@@ -323,7 +427,7 @@ async def test_a_deep_run_hands_parts_to_specialists_and_still_waits_for_the_per
             "waiting_approval",
         )
         saver = await runner.checkpoints(stack.prt).saver()
-        thread = {"configurable": {"thread_id": deep.deep_thread(run["id"])}}
+        thread = deep.thread(run["id"])
         assert await saver.aget_tuple(thread) is not None
         assert "You lead a team of specialist agents" in rt.llm.requests[0].system
         assert "with the task tool" in rt.llm.requests[0].system
@@ -396,7 +500,7 @@ async def test_a_deep_run_that_loses_its_checkpoint_goes_on_as_a_normal_run(
         assert "Conversation so far:" in rt.llm.prompts[0]
         store = runner.checkpoints(stack.prt)
         saver = await store.saver()
-        thread = {"configurable": {"thread_id": deep.deep_thread(run["id"])}}
+        thread = deep.thread(run["id"])
         assert await saver.aget_tuple(thread) is not None
         await store.forget(deep.deep_thread(run["id"]))
         decided = await core.post(
