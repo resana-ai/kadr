@@ -3,6 +3,7 @@ from typing import Any
 
 import structlog
 from sqlalchemy import ColumnElement, and_, false, func, select, text, true
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import InstrumentedAttribute
 
 from kadr_api.context import Ctx
@@ -520,23 +521,32 @@ async def settings_dict(ctx: Ctx) -> dict[str, Any]:
     return value
 
 
-async def user_settings(ctx: Ctx, user_id: str | None = None) -> UserSettings:
+async def user_settings(
+    ctx: Ctx, user_id: str | None = None, *, for_update: bool = False
+) -> UserSettings:
     uid = user_id or ctx.principal.sub
-    row = await ctx.session.scalar(
-        select(UserSettings).where(
-            UserSettings.tenant_id == ctx.tenant, UserSettings.user_id == uid
-        )
+    query = select(UserSettings).where(
+        UserSettings.tenant_id == ctx.tenant, UserSettings.user_id == uid
     )
-    if row is None:
-        row = UserSettings(
+    if for_update:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    row = await ctx.session.scalar(query)
+    if row is not None:
+        return row
+
+    # Several panels can open on a member's first visit. Let PostgreSQL arbitrate
+    # the insert, then read the winning row without replacing any saved preferences.
+    await ctx.session.execute(
+        insert(UserSettings)
+        .values(
             id=f"{ctx.tenant}:{uid}",
             tenant_id=ctx.tenant,
             user_id=uid,
             data=dict(DEFAULT_USER_SETTINGS),
         )
-        ctx.session.add(row)
-        await ctx.session.flush()
-    return row
+        .on_conflict_do_nothing()
+    )
+    return (await ctx.session.scalars(query)).one()
 
 
 async def members_by_id(ctx: Ctx) -> dict[str, Member]:

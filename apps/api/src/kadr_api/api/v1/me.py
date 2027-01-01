@@ -113,7 +113,7 @@ async def get_my_settings(ctx: CtxDep) -> dict[str, Any]:
 
 @router.patch("/me/settings")
 async def patch_my_settings(ctx: CtxDep, body: UserSettingsPatch) -> dict[str, Any]:
-    row = await user_settings(ctx)
+    row = await user_settings(ctx, for_update=True)
     row.data = {**row.data, **body.model_dump(exclude_unset=True)}
     return row.data
 

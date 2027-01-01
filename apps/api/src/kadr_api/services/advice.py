@@ -384,6 +384,6 @@ async def next_steps(
 
 
 async def hide(ctx: Ctx, key: str) -> None:
-    row = await user_settings(ctx)
+    row = await user_settings(ctx, for_update=True)
     kept = [k for k in (row.data.get(HIDDEN) or []) if k != key]
     row.data = {**row.data, HIDDEN: [*kept, key][-HIDDEN_KEPT:]}
