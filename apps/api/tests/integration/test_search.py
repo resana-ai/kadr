@@ -7,7 +7,8 @@ from api_harness import Stack
 from test_mcp import _agent
 
 from kadr_api.db import tenant_session
-from kadr_api.models import Candidate, Job
+from kadr_api.models import Candidate, CandidateContact, Job
+from kadr_api.services.candidates import reindex
 from kadr_api.services.org import search_compact_for
 from kadr_common.ids import new_id
 
@@ -17,7 +18,7 @@ pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 async def test_every_job_and_candidate_is_searched(stack: Stack) -> None:
     api = await stack.as_user("negar")
     assert (await api.get("/v1/jobs")).status_code == 200
-    mark = secrets.token_hex(4)
+    mark = f"a2{secrets.token_hex(4)}"
     async with tenant_session(stack.app.state.sessionmaker, stack.org) as session:
         for n in range(10_000):
             title = f"آشپز نیمه‌وقت ۲ {mark}" if n == 0 else f"Seller {n} {mark}"
@@ -78,3 +79,75 @@ async def test_every_job_and_candidate_is_searched(stack: Stack) -> None:
     assert result["total"] == 1
     other = await _agent(stack, "sara")
     assert (await other.call("list_jobs", q=mark, status="open"))["total"] == 0
+
+
+async def test_candidate_codes_keep_digits_alongside_transliterated_names(stack: Stack) -> None:
+    api = await stack.as_user("negar")
+    assert (await api.get("/v1/candidates")).status_code == 200
+    tag = new_id("tag")
+    match = Candidate(
+        id=new_id("cand"),
+        tenant_id=stack.org,
+        name="رضا امیری",
+        headline="F0AD7123",
+        tags=[tag],
+    )
+    other = Candidate(id=new_id("cand"), tenant_id=stack.org, name="Foad Reza", tags=[tag])
+    async with tenant_session(stack.app.state.sessionmaker, stack.org) as session:
+        for candidate in (match, other):
+            reindex(candidate)
+            session.add(candidate)
+
+    agent = await _agent(stack, "negar")
+    for query, expected in (
+        ("f0ad7123", [match.id]),
+        ("F۰AD۷۱۲۳", [match.id]),
+        ("Reza f0ad7123", [match.id]),
+        ("f0ad7124", []),
+        ("Foad", [other.id]),
+    ):
+        filters = {"q": query, "tag": tag}
+        response = await api.get("/v1/candidates", params=filters)
+        assert response.status_code == 200, response.text
+        for page in (response.json(), await agent.call("search_candidates", **filters)):
+            assert page["total"] == len(expected), query
+            assert [row["id"] for row in page["items"]] == expected, query
+
+
+async def test_candidate_codes_are_not_redirected_to_phone_lookup(stack: Stack) -> None:
+    api = await stack.as_user("negar")
+    assert (await api.get("/v1/candidates")).status_code == 200
+    tag = new_id("tag")
+    code = Candidate(
+        id=new_id("cand"),
+        tenant_id=stack.org,
+        name="Mina Ahmadi",
+        headline="KIT09127776022",
+        tags=[tag],
+    )
+    contact = Candidate(id=new_id("cand"), tenant_id=stack.org, name="Sara Azadi", tags=[tag])
+    async with tenant_session(stack.app.state.sessionmaker, stack.org) as session:
+        reindex(code)
+        reindex(contact)
+        session.add_all([code, contact])
+        await session.flush()
+        session.add(
+            CandidateContact(
+                id=new_id("ot"),
+                tenant_id=stack.org,
+                candidate_id=contact.id,
+                kind="phone",
+                value_normalized="+989127776022",
+            )
+        )
+
+    for query, expected in (
+        ("kit09127776022", code.id),
+        ("KIT۰۹۱۲۷۷۷۶۰۲۲", code.id),
+        ("۰۹۱۲ ۷۷۷ ۶۰۲۲", contact.id),
+        ("+98 (912) 777-6022", contact.id),
+    ):
+        response = await api.get("/v1/candidates", params={"q": query, "tag": tag})
+        assert response.status_code == 200, response.text
+        assert response.json()["total"] == 1, query
+        assert response.json()["items"][0]["id"] == expected, query

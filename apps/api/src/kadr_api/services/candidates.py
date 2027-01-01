@@ -930,7 +930,8 @@ def contact_of(q: str) -> tuple[str, str] | None:
     if "@" in text:
         email = normalize_email(text)
         return ("email", email) if email else None
-    if sum(ch.isdigit() for ch in to_ascii_digits(text)) >= 10:
+    digits = compact_key(text)
+    if len(digits) >= 10 and digits.isdecimal():
         phone = normalize_phone(text)
         return ("phone", phone) if phone else None
     return None
@@ -955,7 +956,7 @@ def search_condition(q: str) -> Any:
     parts = []
     for word in words:
         cond = found_in(Candidate.search_compact, word)
-        skeleton = phonetic_skeleton(word)
+        skeleton = "" if any(ch.isdigit() for ch in word) else phonetic_skeleton(word)
         if len(skeleton) >= 2:
             cond = or_(cond, Candidate.name_skeleton.contains(skeleton))
         parts.append(cond)
