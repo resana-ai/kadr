@@ -13,7 +13,6 @@ pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
 
 async def test_parallel_first_visits_keep_the_saved_view(stack: Stack) -> None:
-    """Keep the first insert uncommitted until a real panel request reaches its insert."""
     person = await stack.signup("prefs", "Sam Reed")
     org = await stack.create_org(person, "همکار", "Colleagues")
     await stack.settle()

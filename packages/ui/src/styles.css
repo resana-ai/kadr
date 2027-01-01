@@ -225,7 +225,6 @@
   inherits: false;
 }
 
-/* Keep text and controls at their final contrast throughout the entrance. */
 @keyframes rise-in {
   from {
     transform: translateY(6px);

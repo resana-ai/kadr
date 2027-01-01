@@ -534,8 +534,6 @@ async def user_settings(
     if row is not None:
         return row
 
-    # Several panels can open on a member's first visit. Let PostgreSQL arbitrate
-    # the insert, then read the winning row without replacing any saved preferences.
     await ctx.session.execute(
         insert(UserSettings)
         .values(
