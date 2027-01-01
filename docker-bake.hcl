@@ -1,3 +1,4 @@
+variable "NATIVE_BY_DIGEST" { default = "false" }
 variable "TAG" { default = "dev" }
 variable "REGISTRY" { default = "ghcr.io/resana-ai/kadr" }
 variable "MIRROR" { default = "docker.io" }
@@ -60,11 +61,11 @@ target "publisher" {
 target "web" {
   inherits = ["_next"]
   args     = { APP = "web", PORT = "3000" }
-  tags     = ["${REGISTRY}/web:${TAG}"]
+  tags     = NATIVE_BY_DIGEST == "true" ? [] : ["${REGISTRY}/web:${TAG}"]
 }
 
 target "careers" {
   inherits = ["_next"]
   args     = { APP = "careers", PORT = "3100" }
-  tags     = ["${REGISTRY}/careers:${TAG}"]
+  tags     = NATIVE_BY_DIGEST == "true" ? [] : ["${REGISTRY}/careers:${TAG}"]
 }
