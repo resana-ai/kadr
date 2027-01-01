@@ -120,7 +120,7 @@ async def funnel(
                 "conversion": round(n / previous, 4) if previous else None,
             }
         )
-        previous = n or previous
+        previous = n
     rejected = sum(1 for a in apps if a.status == "rejected")
     return {
         "funnel": steps,
@@ -138,8 +138,16 @@ async def time_to_hire(
 ) -> dict[str, Any]:
     jobs = await scope_jobs(ctx, job_id)
     s, e = _window(start, end, ctx.now)
-    apps = await _apps(ctx, jobs, s - timedelta(days=365), e)
-    hired = [a for a in apps if a.hired_at and s <= a.hired_at <= e]
+    apps = await _apps(ctx, jobs, s, e)
+    hired = (
+        await ctx.session.scalars(
+            select(Application).where(
+                Application.job_id.in_([job.id for job in jobs]),
+                Application.hired_at >= s,
+                Application.hired_at <= e,
+            )
+        )
+    ).all()
     tth = [(a.hired_at - a.applied_at).total_seconds() / 86400 for a in hired if a.hired_at]
     job_map = {j.id: j for j in jobs}
     ttf = [
@@ -344,16 +352,18 @@ async def team_activity(
             select(Scorecard).where(Scorecard.interview_id.in_([i.id for i in interviews] or ["-"]))
         )
     ).all()
-    on_time = 0
-    by_interview = {i.id: i for i in interviews}
-    for c in cards:
-        meeting = by_interview.get(c.interview_id)
-        if meeting and meeting.ends_at and c.submitted_at <= meeting.ends_at + timedelta(hours=24):
-            on_time += 1
-    expected = sum(
-        len(i.interviewers)
+    deadlines = {
+        (i.id, interviewer): i.ends_at + timedelta(hours=24)
         for i in interviews
         if i.status in ("completed", "scheduled") and i.ends_at and i.ends_at < ctx.now
+        for interviewer in i.interviewers
+    }
+    expected = len(deadlines)
+    on_time = sum(
+        1
+        for card in cards
+        if (due := deadlines.get((card.interview_id, card.interviewer_id))) is not None
+        and card.submitted_at <= due
     )
     no_shows = sum(1 for i in interviews if i.status == "no_show")
     return {
